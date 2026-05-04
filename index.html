@@ -1,0 +1,2117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ROB's Order Tool</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap');
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+:root{
+  --green:#1a7a4a;--green2:#2a9d64;--mint:#e6f7ef;--dark:#0f2318;
+  --mid:#2d4a38;--grey:#6b7f72;--light:#f4faf6;--white:#fff;
+  --red:#c0392b;--amber:#e67e22;--border:#c8ddd0;
+  --bay-h:#2563eb;--bay-l:#dbeafe;
+  --mor-h:#be185d;--mor-l:#fce7f3;
+  --stu-h:#b45309;--stu-l:#fef3c7;
+  --wav-h:#15803d;--wav-l:#dcfce7;
+  --kar-h:#6d28d9;--kar-l:#ede9fe;
+}
+body{font-family:'DM Sans',sans-serif;background:var(--light);color:var(--dark);min-height:100vh;}
+
+/* NAV */
+header{background:var(--dark);padding:0 32px;display:flex;align-items:center;gap:0;min-height:64px;overflow:hidden;}
+.logo-row{display:contents;}
+.logo{width:38px;height:38px;background:var(--green2);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:20px;margin-right:14px;flex-shrink:0;}
+.logo-text{margin-right:auto;min-width:0;overflow:hidden;}
+.logo-text h1{color:#fff;font-size:18px;font-weight:700;padding:18px 0 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.logo-text p{color:#7aad8e;font-size:12px;padding-bottom:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+nav{display:flex;}
+nav button{background:none;border:none;color:#aac9b6;font-family:'DM Sans',sans-serif;font-size:13px;font-weight:600;padding:0 22px;cursor:pointer;border-bottom:3px solid transparent;transition:color .15s,border-color .15s;height:74px;}
+nav button.active{color:#fff;border-bottom-color:var(--green2);}
+nav button:hover{color:#fff;}
+#refresh-btn{color:#e67e22;border-bottom-color:transparent;font-size:13px;}
+#refresh-btn:hover{color:#f39c12;background:rgba(230,126,34,.1);}
+
+/* PAGES */
+.page{display:none;max-width:1100px;margin:0 auto;padding:32px 24px;}
+.page.active{display:block;}
+
+/* UPLOAD */
+.upload-zone{border:2.5px dashed var(--border);border-radius:16px;background:var(--white);padding:52px 32px;text-align:center;cursor:pointer;transition:border-color .2s,background .2s;position:relative;}
+.upload-zone:hover,.upload-zone.drag{border-color:var(--green2);background:var(--mint);}
+.upload-zone input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;}
+.upload-icon{font-size:48px;margin-bottom:14px;display:block;}
+.upload-zone h2{font-size:20px;font-weight:700;margin-bottom:6px;}
+.upload-zone p{color:var(--grey);font-size:14px;}
+.hint{margin-top:12px;font-size:12px;color:var(--border);font-family:'DM Mono',monospace;}
+
+/* STATUS */
+#status{margin-top:20px;padding:14px 18px;border-radius:10px;font-size:14px;font-weight:500;display:none;}
+#status.info{background:#e8f0fe;color:#1a56db;display:block;}
+#status.success{background:var(--mint);color:var(--green);display:block;}
+#status.error{background:#fdecea;color:var(--red);display:block;}
+#progress-wrap{margin-top:16px;display:none;}
+#progress-bar{height:6px;background:var(--border);border-radius:99px;overflow:hidden;}
+#progress-fill{height:100%;background:var(--green2);border-radius:99px;width:0;transition:width .3s;}
+#progress-label{font-size:12px;color:var(--grey);margin-top:6px;font-family:'DM Mono',monospace;}
+
+/* TOOLBAR */
+.toolbar{display:flex;align-items:center;gap:10px;margin:20px 0 8px;flex-wrap:wrap;}
+#preview-title{font-size:14px;font-weight:700;color:var(--mid);}
+.filter-bar{margin-bottom:10px;}
+.filter-group{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px;}
+.filter-group-label{font-size:11px;font-weight:700;color:var(--grey);text-transform:uppercase;letter-spacing:.5px;min-width:76px;}
+.filter-search{padding:7px 12px;border:1.5px solid var(--border);border-radius:8px;font-family:'DM Sans',sans-serif;font-size:13px;background:#fff;width:220px;}
+.filter-search:focus{outline:none;border-color:var(--green2);}
+.pill{padding:5px 12px;border-radius:99px;border:1.5px solid var(--border);background:#fff;font-family:'DM Sans',sans-serif;font-size:12px;font-weight:600;cursor:pointer;color:var(--mid);transition:all .15s;white-space:nowrap;}
+.pill:hover{border-color:var(--green2);color:var(--green);}
+.pill.active{background:var(--green);border-color:var(--green);color:#fff;}
+.pill.active:hover{background:var(--green2);border-color:var(--green2);}
+#clear-filters{padding:5px 14px;border-radius:99px;border:1.5px solid var(--border);background:transparent;font-family:'DM Sans',sans-serif;font-size:12px;font-weight:600;cursor:pointer;color:var(--grey);display:none;}
+#clear-filters:hover{border-color:var(--red);color:var(--red);}
+#filter-count{font-size:12px;color:var(--grey);font-style:italic;}
+
+/* LEGEND */
+.legend{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;}
+.legend-item{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:600;}
+.legend-dot{width:12px;height:12px;border-radius:3px;}
+
+/* TABLE */
+#preview-wrap{margin-top:8px;display:none;}
+.table-scroll{overflow-x:auto;border-radius:10px;border:1px solid var(--border);}
+table{border-collapse:collapse;width:100%;font-size:12px;}
+th{padding:9px 11px;text-align:center;font-family:'DM Mono',monospace;font-weight:600;white-space:nowrap;}
+th:first-child,th:nth-child(2){text-align:left;}
+td{padding:6px 11px;border-bottom:1px solid var(--border);white-space:nowrap;text-align:center;}
+td:first-child,td:nth-child(2){text-align:left;}
+tr:last-child td{border-bottom:none;}
+.sup-cell{font-weight:600;color:var(--green);}
+.not-listed{color:var(--amber);font-style:italic;}
+.cat-row td{background:#dbeafe!important;font-weight:700;color:#1e3a5f;font-size:11px;text-transform:uppercase;letter-spacing:.5px;text-align:left;}
+
+/* Fixed cols */
+th.th-fixed{background:var(--dark);color:#fff;}
+td.td-item{font-weight:500;}
+
+/* Store colours */
+th.bay{background:var(--bay-h);color:#fff;}
+td.bay{background:var(--bay-l);}
+th.mor{background:var(--mor-h);color:#fff;}
+td.mor{background:var(--mor-l);}
+th.stu{background:var(--stu-h);color:#fff;}
+td.stu{background:var(--stu-l);}
+th.wav{background:var(--wav-h);color:#fff;}
+td.wav{background:var(--wav-l);}
+th.kar{background:var(--kar-h);color:#fff;}
+td.kar{background:var(--kar-l);}
+
+/* BUTTONS */
+#download-btn{display:none;margin-top:20px;width:100%;padding:16px;background:var(--green);color:#fff;border:none;border-radius:12px;font-family:'DM Sans',sans-serif;font-size:16px;font-weight:700;cursor:pointer;transition:background .15s,transform .1s;}
+#download-btn:hover{background:var(--green2);transform:translateY(-1px);}
+#reset-btn{display:none;margin-top:10px;width:100%;padding:11px;background:transparent;color:var(--grey);border:1.5px solid var(--border);border-radius:10px;font-family:'DM Sans',sans-serif;font-size:14px;cursor:pointer;}
+#reset-btn:hover{border-color:var(--grey);color:var(--dark);}
+
+/* SUPPLIER EDITOR */
+.editor-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;}
+.editor-header h2{font-size:20px;font-weight:700;}
+.btn{padding:9px 18px;border:none;border-radius:8px;font-family:'DM Sans',sans-serif;font-size:13px;font-weight:600;cursor:pointer;}
+.btn-green{background:var(--green);color:#fff;}
+.btn-green:hover{background:var(--green2);}
+.search-bar{width:100%;padding:10px 14px;border:1.5px solid var(--border);border-radius:10px;font-family:'DM Sans',sans-serif;font-size:14px;margin-bottom:14px;}
+.search-bar:focus{outline:none;border-color:var(--green2);}
+.editor-table-wrap{border:1px solid var(--border);border-radius:10px;overflow:hidden;margin-bottom:16px;}
+.add-row-wrap{border:1px solid var(--border);border-radius:10px;overflow:hidden;margin-bottom:16px;background:#f9fafb;}
+.editor-table{width:100%;border-collapse:collapse;font-size:13px;}
+.editor-table th{background:var(--dark);color:#fff;padding:10px 14px;text-align:left;font-weight:600;}
+.editor-table td{padding:7px 10px;border-bottom:1px solid var(--border);vertical-align:middle;}
+.editor-table tr:last-child td{border-bottom:none;}
+.editor-table tr:hover td{background:#f0faf4;}
+.editor-table input{width:100%;padding:5px 8px;border:1.5px solid transparent;border-radius:6px;font-family:'DM Sans',sans-serif;font-size:13px;background:transparent;}
+.editor-table input:focus{outline:none;border-color:var(--green2);background:#fff;}
+.del-btn{background:none;border:none;cursor:pointer;color:#ccc;font-size:16px;padding:2px 6px;border-radius:4px;}
+.del-btn:hover{color:var(--red);background:#fdecea;}
+.add-row{display:flex;flex-direction:column;gap:8px;padding:12px;background:#f9fafb;}
+.add-row input{width:100%;padding:10px 12px;border:1.5px solid var(--border);border-radius:8px;font-family:'DM Sans',sans-serif;font-size:16px;box-sizing:border-box;}
+.add-row input:focus{outline:none;border-color:var(--green2);}
+.add-row .btn{width:100%;padding:12px;font-size:15px;border-radius:8px;display:block;}
+.saved-badge{display:none;background:var(--mint);color:var(--green);padding:6px 14px;border-radius:8px;font-size:13px;font-weight:600;}
+.saved-badge.show{display:inline-block;}
+input[type=number]::-webkit-inner-spin-button,
+input[type=number]::-webkit-outer-spin-button { -webkit-appearance:none; margin:0; }
+input[type=number] { -moz-appearance:textfield; }padding:32px;color:var(--grey);font-size:12px;}
+
+
+/* ── MOBILE CARDS ────────────────────────────────────────────────────────────── */
+@media (max-width: 640px) {
+
+  header { padding: 0; flex-direction: column; height: auto; }
+  .logo-row { display: flex; align-items: center; padding: 10px 14px 8px; width: 100%; }
+  .logo { width:28px; height:28px; font-size:15px; margin-right:8px; flex-shrink:0; }
+  .logo-text h1 { font-size:14px; padding: 0; }
+  .logo-text p { display:none; }
+  nav { width: 100%; display: flex; border-top: 1px solid #1a3a28; }
+  nav button { flex: 1; padding: 0 4px; font-size: 11px; height: 44px; white-space: nowrap; border-radius: 0; border-right: 1px solid #1a3a28; }
+  nav button:last-child { border-right: none; }
+
+  .page { padding:14px 12px; }
+
+  .upload-zone { padding:28px 14px; }
+  .upload-icon { font-size:34px; margin-bottom:8px; }
+  .upload-zone h2 { font-size:16px; }
+  .upload-zone p { font-size:13px; }
+
+  .filter-group { gap:5px; }
+  .filter-group-label { min-width:62px; font-size:10px; }
+  .filter-search { width:100%; }
+  .pill { font-size:11px; padding:4px 10px; }
+  .legend { display:none; } /* hidden on mobile — colours shown in cards */
+
+  /* Hide desktop table on mobile */
+  .table-scroll { display:none; }
+
+  /* Show card list instead */
+  #card-list { display:block; }
+
+  #download-btn { font-size:14px; padding:13px; }
+  #reset-btn { font-size:13px; }
+
+  /* Supplier editor */
+  .editor-header { flex-wrap:wrap; gap:8px; }
+  .editor-header h2 { font-size:16px; }
+  .editor-table-wrap { overflow-x:auto; -webkit-overflow-scrolling:touch; }
+  .editor-table { font-size:12px; min-width:320px; }
+  .search-bar { font-size:16px; }
+  /* Prevent iOS auto-zoom on input focus (needs font-size >= 16px) */
+  .editor-table input { font-size:16px; }
+}
+
+/* Card list — hidden on desktop */
+#card-list { display:none; }
+
+.cat-heading {
+  font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.6px;
+  color:#1e3a5f; background:#dbeafe; padding:7px 12px;
+  border-radius:8px; margin:14px 0 6px;
+}
+
+.item-card {
+  background:#fff; border:1px solid var(--border); border-radius:10px;
+  padding:10px 12px; margin-bottom:8px;
+  box-shadow:0 1px 3px rgba(0,0,0,.05);
+}
+.card-top { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:8px; }
+.card-item { font-size:13px; font-weight:700; color:var(--dark); line-height:1.3; }
+.card-supplier { font-size:11px; font-weight:600; color:var(--green); margin-top:2px; }
+.card-supplier.not-listed { color:var(--amber); font-style:italic; }
+.card-total { font-size:18px; font-weight:800; color:var(--green); white-space:nowrap; margin-left:8px; }
+.card-total span { font-size:10px; font-weight:600; color:var(--grey); display:block; text-align:right; }
+.card-stores { display:grid; grid-template-columns:repeat(5,1fr); gap:4px; }
+.store-cell {
+  border-radius:6px; padding:5px 4px; text-align:center;
+}
+.store-cell .store-name { font-size:9px; font-weight:700; text-transform:uppercase; letter-spacing:.3px; opacity:.8; }
+.store-cell .store-val { font-size:14px; font-weight:700; margin-top:1px; }
+.store-cell.empty { opacity:.35; }
+.store-cell.bay { background:var(--bay-l); color:var(--bay-h); }
+.store-cell.mor { background:var(--mor-l); color:var(--mor-h); }
+.store-cell.stu { background:var(--stu-l); color:var(--stu-h); }
+.store-cell.wav { background:var(--wav-l); color:var(--wav-h); }
+.store-cell.kar { background:var(--kar-l); color:var(--kar-h); }
+</style>
+</head>
+<body>
+
+<!-- SUPPLIER ORDER VIEW — shown when link is opened by supplier -->
+<div id="order-view" style="display:none;font-family:'DM Sans',sans-serif;background:#f4faf6;min-height:100vh;"></div>
+
+<script>
+// Check for ?order= param immediately — show supplier view if present
+(function(){
+  const params = new URLSearchParams(window.location.search);
+  const encoded = params.get('order');
+  if (!encoded) return;
+  try {
+    const data = JSON.parse(decodeURIComponent(escape(atob(encoded))));
+    const keys = ['b_ord','m_ord','s_ord','w_ord','k_ord'];
+    const short = ['BAY','MOR','STU','WAV','KAR'];
+    const cls   = ['bay','mor','stu','wav','kar'];
+    const colors= {bay:'#2563eb',mor:'#be185d',stu:'#b45309',wav:'#15803d',kar:'#6d28d9'};
+    const bgs   = {bay:'#dbeafe',mor:'#fce7f3',stu:'#fef3c7',wav:'#dcfce7',kar:'#ede9fe'};
+
+    const totalUnits = data.items.reduce((s,r)=>s+(r.vals.reduce((a,v)=>a+(v||0),0)),0);
+    const storeCount = [0,1,2,3,4].filter(i=>data.items.some(r=>r.vals[i])).length;
+
+    // Group by category
+    const byCat = {};
+    for (const r of data.items) {
+      if (!byCat[r.cat||'']) byCat[r.cat||''] = [];
+      byCat[r.cat||''].push(r);
+    }
+
+    let cardsHtml = '';
+    for (const [cat, items] of Object.entries(byCat)) {
+      if (cat) cardsHtml += `<div style="background:#dbeafe;padding:8px 16px;font-size:10px;font-weight:700;color:#1e3a5f;text-transform:uppercase;letter-spacing:.6px;margin-top:8px;">${cat}</div>`;
+      for (const r of items) {
+        const total = r.vals.reduce((s,v)=>s+(v||0),0);
+        const storeCells = r.vals.map((v,i)=>`
+          <div style="flex:1;text-align:center;padding:8px 2px;background:${bgs[cls[i]]};${!v?'opacity:.3':''}">
+            <div style="font-size:9px;font-weight:700;text-transform:uppercase;color:${colors[cls[i]]};letter-spacing:.2px;">${short[i]}</div>
+            <div style="font-size:16px;font-weight:800;color:${colors[cls[i]]};">${v??'—'}</div>
+          </div>`).join('');
+        cardsHtml += `
+          <div style="background:#fff;margin:8px 12px;border-radius:12px;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,.07);">
+            <div style="padding:11px 14px 8px;">
+              <div style="font-size:14px;font-weight:700;color:#0f2318;">${r.item}</div>
+              ${r.pck?`<div style="font-size:11px;color:#6b7f72;">Pack size: ${r.pck}</div>`:''}
+            </div>
+            <div style="display:flex;">${storeCells}</div>
+            <div style="background:#f0fdf4;padding:7px 14px;display:flex;justify-content:space-between;align-items:center;">
+              <span style="font-size:11px;font-weight:600;color:#6b7f72;">Total order</span>
+              <span style="font-size:16px;font-weight:800;color:#1a7a4a;">${total}</span>
+            </div>
+          </div>`;
+      }
+    }
+
+    const html = `
+      <div style="background:#0f2318;padding:16px 20px 20px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+          <div>
+            <div style="color:#2a9d64;font-size:20px;font-weight:800;">🥬 ROB's Order</div>
+            <div style="color:#7aad8e;font-size:11px;margin-top:1px;">Multi-Shop Order</div>
+          </div>
+          <div style="background:#1a3a28;color:#7aad8e;padding:5px 10px;border-radius:8px;font-size:11px;font-weight:600;">${data.date}</div>
+        </div>
+        <div style="background:#1a3a28;border-radius:10px;padding:12px 14px;">
+          <div style="color:#7aad8e;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-bottom:3px;">Order for</div>
+          <div style="color:#fff;font-size:18px;font-weight:800;">${data.supplier}</div>
+        </div>
+      </div>
+      <div style="display:flex;border-bottom:1px solid #e6f7ef;background:#fff;">
+        <div style="flex:1;text-align:center;padding:10px 6px;border-right:1px solid #e6f7ef;">
+          <div style="font-size:18px;font-weight:800;color:#1a7a4a;">${data.items.length}</div>
+          <div style="font-size:10px;color:#6b7f72;font-weight:600;text-transform:uppercase;letter-spacing:.3px;">Items</div>
+        </div>
+        <div style="flex:1;text-align:center;padding:10px 6px;border-right:1px solid #e6f7ef;">
+          <div style="font-size:18px;font-weight:800;color:#1a7a4a;">${totalUnits}</div>
+          <div style="font-size:10px;color:#6b7f72;font-weight:600;text-transform:uppercase;letter-spacing:.3px;">Total Units</div>
+        </div>
+        <div style="flex:1;text-align:center;padding:10px 6px;">
+          <div style="font-size:18px;font-weight:800;color:#1a7a4a;">${storeCount}</div>
+          <div style="font-size:10px;color:#6b7f72;font-weight:600;text-transform:uppercase;letter-spacing:.3px;">Stores</div>
+        </div>
+      </div>
+      ${cardsHtml}
+      <div style="padding:24px;text-align:center;">
+        <p style="font-size:11px;color:#6b7f72;">Sent by <strong style="color:#1a7a4a;">ROB</strong> via ROB's Order Tool</p>
+        <p style="font-size:11px;color:#6b7f72;margin-top:4px;">Please confirm receipt of this order</p>
+      </div>`;
+
+    const view = document.getElementById('order-view');
+    view.innerHTML = html;
+    view.style.display = 'block';
+    // Hide main app
+    document.addEventListener('DOMContentLoaded', () => {
+      document.querySelector('header').style.display='none';
+      document.querySelectorAll('.page').forEach(p=>p.style.display='none');
+      document.querySelector('footer').style.display='none';
+    });
+  } catch(e) { console.error('Could not parse order link:', e); }
+})();
+</script>
+
+<header>
+  <div class="logo-row">
+    <div class="logo">🥬</div>
+    <div class="logo-text">
+      <h1>ROB's Order Tool</h1>
+      <p>Upload PDF → download Excel with suppliers matched</p>
+    </div>
+  </div>
+  <nav>
+    <button class="active" onclick="showPage('orders')">📋 Orders</button>
+    <button onclick="showPage('suppliers')">✏️ Manage Suppliers</button>
+    <button onclick="startAgain()" id="refresh-btn" title="Start again / clear upload">🔄 Start Again</button>
+  </nav>
+</header>
+
+<!-- PROGRESS SUMMARY BAR -->
+<div id="summary-bar" style="display:none;position:sticky;top:0;z-index:200;background:#0f2318;border-bottom:2px solid #1a3a28;padding:8px 20px;align-items:center;gap:14px;">
+  <div style="flex:1;min-width:0;">
+    <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px;">
+      <span id="summary-label" style="color:#7aad8e;font-size:12px;font-weight:700;letter-spacing:.3px;"></span>
+      <span id="summary-pct" style="color:#2a9d64;font-size:12px;font-weight:800;"></span>
+    </div>
+    <div style="background:#1a3a28;border-radius:99px;height:6px;overflow:hidden;">
+      <div id="summary-fill" style="height:100%;background:linear-gradient(90deg,#2a9d64,#16a34a);border-radius:99px;transition:width .4s ease;width:0%;"></div>
+    </div>
+  </div>
+  <div style="display:flex;gap:10px;flex-shrink:0;">
+    <div style="text-align:center;">
+      <div id="summary-sent-count" style="color:#2a9d64;font-size:18px;font-weight:800;line-height:1;">0</div>
+      <div style="color:#4a7a5a;font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;">Sent</div>
+    </div>
+    <div style="color:#2d4a38;font-size:18px;font-weight:300;align-self:center;">/</div>
+    <div style="text-align:center;">
+      <div id="summary-total-count" style="color:#7aad8e;font-size:18px;font-weight:800;line-height:1;">0</div>
+      <div style="color:#4a7a5a;font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;">Total</div>
+    </div>
+  </div>
+</div>
+
+<!-- ORDERS PAGE -->
+<div class="page active" id="page-orders">
+  <div class="upload-zone" id="dropzone">
+    <input type="file" id="file-input" accept=".pdf">
+    <span class="upload-icon">📄</span>
+    <h2>Drop your order PDF here</h2>
+    <p>or click to browse for the file</p>
+    <div class="hint">Accepts Multi-Shop Orders PDF</div>
+  </div>
+  <div id="status"></div>
+  <div id="progress-wrap">
+    <div id="progress-bar"><div id="progress-fill"></div></div>
+    <div id="progress-label">Reading PDF...</div>
+  </div>
+  <div id="preview-wrap">
+    <div class="toolbar">
+      <span id="preview-title"></span>
+      <span id="filter-count"></span>
+      <button id="clear-filters" onclick="clearFilters()">✕ Clear filters</button>
+      <button id="select-mode-btn" onclick="toggleSelectMode()" style="padding:5px 14px;border-radius:99px;border:1.5px solid var(--border);background:#fff;font-family:'DM Sans',sans-serif;font-size:12px;font-weight:600;cursor:pointer;color:var(--mid);display:none;">☐ Select items</button>
+    </div>
+    <div id="selection-bar" style="display:none;background:#0f2318;border-radius:10px;padding:10px 14px;margin-bottom:10px;align-items:center;gap:10px;flex-wrap:wrap;">
+      <span id="selection-count" style="color:#7aad8e;font-size:13px;font-weight:600;flex:1;">0 items selected</span>
+      <button onclick="cancelSelectMode()" style="padding:7px 14px;background:transparent;color:#7aad8e;border:1.5px solid #2d4a38;border-radius:8px;font-family:'DM Sans',sans-serif;font-size:13px;cursor:pointer;">✕ Cancel</button>
+    </div>
+    <div class="filter-bar">
+      <div class="filter-group">
+        <span class="filter-group-label">🔍 Search</span>
+        <input type="text" class="filter-search" id="item-search" placeholder="Search item name…" oninput="applyFilters()">
+      </div>
+      <div class="filter-group">
+        <span class="filter-group-label">Supplier</span>
+        <div id="supplier-pills"></div>
+      </div>
+      <div class="filter-group">
+        <span class="filter-group-label">Category</span>
+        <div id="category-pills"></div>
+      </div>
+      <div class="filter-group">
+        <span class="filter-group-label">Status</span>
+        <div id="sent-filter-pills">
+          <button class="pill" id="pill-not-sent" onclick="toggleSentFilter('not-sent',this)">⬜ Not Sent</button>
+          <button class="pill" id="pill-sent" onclick="toggleSentFilter('sent',this)">📦 Sent</button>
+        </div>
+      </div>
+    </div>
+    <div class="legend">
+      <div class="legend-item"><div class="legend-dot" style="background:var(--bay-h)"></div>Bayside</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--mor-h)"></div>Mornington</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--stu-h)"></div>Studpark</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--wav-h)"></div>Waverley</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--kar-h)"></div>Karingal</div>
+    </div>
+    <div class="table-scroll">
+      <table id="preview-table"></table>
+    </div>
+    <div id="card-list"></div>
+  </div>
+  <button id="download-btn">⬇️ Download Excel</button>
+  <div id="action-bar" style="display:none;margin-top:10px;gap:8px;flex-wrap:wrap;">
+    <button id="supplier-pdf-btn" style="flex:1;min-width:120px;padding:14px 10px;background:#2563eb;color:#fff;border:none;border-radius:12px;font-family:'DM Sans',sans-serif;font-size:14px;font-weight:700;cursor:pointer;">📄 Save as PDF</button>
+    <button id="supplier-preview-btn" style="flex:1;min-width:120px;padding:14px 10px;background:#0f766e;color:#fff;border:none;border-radius:12px;font-family:'DM Sans',sans-serif;font-size:14px;font-weight:700;cursor:pointer;">👁️ Preview Order</button>
+    <button id="supplier-share-btn" style="flex:1;min-width:120px;padding:14px 10px;background:#1a7a4a;color:#fff;border:none;border-radius:12px;font-family:'DM Sans',sans-serif;font-size:14px;font-weight:700;cursor:pointer;">📤 Share Supplier</button>
+    <button id="market-checklist-btn" style="flex:1;min-width:120px;padding:14px 10px;background:#b45309;color:#fff;border:none;border-radius:12px;font-family:'DM Sans',sans-serif;font-size:14px;font-weight:700;cursor:pointer;">✅ Market Checklist</button>
+    <button id="share-selected-btn" onclick="shareSelection()" style="display:none;flex:1;min-width:120px;padding:14px 10px;background:#7c3aed;color:#fff;border:none;border-radius:12px;font-family:'DM Sans',sans-serif;font-size:14px;font-weight:700;cursor:pointer;">📤 Share Selected</button>
+  </div>
+  <div id="supplier-pdf-hint" style="display:none;margin-top:8px;text-align:center;font-size:12px;color:var(--grey);">Filter by one supplier to share or save their order</div>
+  <button id="reset-btn">Upload a different PDF</button>
+</div>
+
+<!-- SUPPLIERS PAGE -->
+<div class="page" id="page-suppliers">
+  <div class="editor-header">
+    <h2>Manage Suppliers</h2>
+    <div style="display:flex;gap:8px;align-items:center;">
+      <span class="saved-badge" id="saved-badge">✓ Saved</span>
+      <button class="btn" id="sync-btn" onclick="syncSuppliers()" style="background:#f0faf4;color:var(--green);border:1.5px solid var(--border);font-size:12px;padding:7px 14px;">🔄 Sync</button>
+    </div>
+  </div>
+  <p style="color:var(--grey);font-size:13px;margin-bottom:16px;">Add, edit, or remove items and their suppliers. Changes are saved automatically and used on the next PDF import.</p>
+  <input type="text" class="search-bar" id="sup-search" placeholder="🔍  Search items or suppliers…" oninput="renderSupplierTable()">
+  <div class="add-row-wrap">
+    <div class="add-row">
+      <input type="text" id="new-item" placeholder="New item name…" onkeydown="if(event.key==='Tab'){event.preventDefault();document.getElementById('new-supplier').focus();}">
+      <input type="text" id="new-supplier" placeholder="Supplier name…" onkeydown="if(event.key==='Enter')addNewRow();">
+      <button class="btn btn-green" onclick="addNewRow()">+ Add</button>
+    </div>
+  </div>
+  <div class="editor-table-wrap">
+    <table class="editor-table">
+      <thead><tr><th>Item Name</th><th>Supplier</th><th style="width:44px;"></th></tr></thead>
+      <tbody id="sup-tbody"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- PDF PREVIEW MODAL -->
+<div id="pdf-preview-modal" style="display:none;position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.65);align-items:center;justify-content:center;">
+  <div style="background:#fff;border-radius:16px;width:min(92vw,780px);max-height:90vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 24px 64px rgba(0,0,0,.4);">
+    <div style="background:var(--dark);padding:14px 20px;display:flex;align-items:center;gap:12px;flex-shrink:0;">
+      <span style="color:#2a9d64;font-size:16px;font-weight:700;flex:1;">👁️ PDF Preview</span>
+      <span id="pdf-preview-supplier-name" style="color:#7aad8e;font-size:13px;font-weight:600;"></span>
+      <button onclick="closePdfPreview()" style="background:none;border:none;color:#7aad8e;font-size:22px;cursor:pointer;line-height:1;padding:2px 6px;border-radius:6px;" title="Close">✕</button>
+    </div>
+    <div style="overflow-y:auto;flex:1;padding:20px;" id="pdf-preview-body"></div>
+    <div style="padding:14px 20px;border-top:1px solid var(--border);display:flex;gap:10px;justify-content:flex-end;flex-shrink:0;background:#f9fafb;">
+      <button onclick="closePdfPreview()" style="padding:10px 22px;border:1.5px solid var(--border);border-radius:8px;background:#fff;font-family:'DM Sans',sans-serif;font-size:13px;font-weight:600;cursor:pointer;color:var(--mid);">Close</button>
+      <button id="pdf-preview-share-btn" style="padding:10px 22px;border:none;border-radius:8px;background:#1a7a4a;color:#fff;font-family:'DM Sans',sans-serif;font-size:13px;font-weight:700;cursor:pointer;">📤 Share as PDF</button>
+      <button id="pdf-preview-text-btn" style="padding:10px 22px;border:none;border-radius:8px;background:#0891b2;color:#fff;font-family:'DM Sans',sans-serif;font-size:13px;font-weight:700;cursor:pointer;">💬 Share as Text</button>
+      <button id="pdf-preview-save-btn" style="padding:10px 22px;border:none;border-radius:8px;background:#2563eb;color:#fff;font-family:'DM Sans',sans-serif;font-size:13px;font-weight:700;cursor:pointer;">👁️ Show PDF</button>
+    </div>
+  </div>
+</div>
+
+<footer>Built for ROB — drag, drop, done.</footer>
+
+<script>
+pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+// ── Supplier data — persisted in localStorage ─────────────────────────────────
+const DEFAULT_SUPPLIERS = {
+  "MEDJOOL DATES 227G":"Fresh Berry","DRIED DATES":"Fresh Berry","FRESH ALMOND":"Greek",
+  "WALNUTS":"Super Sweet","WALNUTS P/PACK":"Super Sweet","CHOCOLATE DIPPING SAUCE":"Fresh Cut",
+  "BANANA BREAD 900G":"AMV Fresh","CHOCOLATE BROWNIE BREAD 900G":"AMV Fresh",
+  "BULLET CHILLI":"Sunrise","GREEN JALAPENO CHILLI":"Ferinda","GREEN THAI CHILLI":"Sunrise",
+  "LONG GREEN CAYENNE CHILLI":"Ferinda","LONG RED CAYENNE CHILLI":"Ferinda",
+  "RED HABANERO CHILLI":"Ferinda","RED THAI CHILLI":"Sunrise","TURKISH CHILLI":"Glow Fresh",
+  "POBLANO PEPPER":"Ferinda","SWEET GREEN BULLHORN PEPPER":"Ferinda",
+  "SWEET RED BULLHORN PEPPER":"Ferinda","SWEET YELLOW BULLHORN PEPPER":"Ferinda",
+  "ENDIVE":"Farmgate Fresh","BEETROOT BUNCH":"Farmgate Fresh","CHICORY":"Farmgate Fresh",
+  "CONTINENTAL PARSLEY":"Farmgate Fresh","CURLY PARSLEY":"Farmgate Fresh",
+  "DUTCH CARROT":"Farmgate Fresh","ENGLISH SPINACH BUNCH":"Farmgate Fresh",
+  "RED RADISH":"Farmgate Fresh","KALE":"Corigan","RED KALE":"Corigan","TUSCAN KALE":"Corigan",
+  "LEEKS":"Corigan","LEEKS P/PACK":"Corigan","RAINBOW SILVERBEET":"Corigan","SILVERBEET":"Corigan",
+  "RAPPE":"Farmgate Fresh","WITLOF":"Flowerdale","WITLOF P/PACK":"Flowerdale",
+  "RHUBARB":"Farmgate Fresh","SALAD ONION WHITE BUNCH":"Corigan","SPRING ONION":"Farmgate Fresh",
+  "WATERCRESS":"Flowerdale","BASIL":"Flavour Rite","CORIANDER":"Farmgate Fresh",
+  "DILL":"Farmgate Fresh","GREEN OREGANO":"Farmgate Fresh","MINT":"Xuyen",
+  "ONION CHIVES":"Farmgate Fresh","ROSEMARY":"Farmgate Fresh","SAGE":"Farmgate Fresh",
+  "TARRAGON":"Farmgate Fresh","THYME":"Farmgate Fresh","BABY SPINACH LOOSE":"Tripod Farms",
+  "SALAD MIX LOOSE":"Tripod Farms","WILD ROCKET LOOSE":"Tripod Farms",
+  "BUTTER LETTUCE":"Tripod Farms","COS LETTUCE":"Gazzola Farms","GREEN OAK LETTUCE":"Tripod Farms",
+  "RED OAK LETTUCE":"Tripod Farms","ICEBERG LETTUCE":"K Produce","MIGNONETTE LETTUCE":"Tripod Farms",
+  "RADICCHIO":"Gazzola Farms","BABY COS TWIN P/PACK":"Tripod Farms",
+  "BABY SPINACH P/PACK":"Tripod Farms","SALAD MIX P/PACK":"Tripod Farms",
+  "WILD ROCKET P/PACK":"Tripod Farms","BABY KALE P/PACK":"Tripod Farms",
+  "ALFALFA BROCCOLI SPROUTS":"Flowerdale","ALFALFA CRUNCHY COMBO SPROUT":"Flowerdale",
+  "ALFALFA GARLIC SPROUTS":"Flowerdale","ALFALFA MUNG BEAN SPROUTS":"Flowerdale",
+  "ALFALFA ONION SPROUTS":"Flowerdale","ALFALFA PEASHOOTS":"Flowerdale",
+  "ALFALFA PLAIN SPROUTS":"Flowerdale","ALFALFA RADISH SPROUTS":"Flowerdale",
+  "ALFALFA TRIO SPROUTS":"Flowerdale","BABY CORN P/PACK":"Flowerdale",
+  "BEAN SHOOT LOOSE":"Mushroom Mania","BEAN SHOOT P/PACK 250G":"Mushroom Mania",
+  "EDIBLE FLOWER":"Flowerdale","MICRO HERB":"Flowerdale",
+};
+
+const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxhpUKN6R1PBcGMVLQ5Numhg-H5JXRxIaDpsm-FLrHbVwyxE_TROjW9rezCadW0_pWB/exec';
+
+// ── Sync helpers ──────────────────────────────────────────────────────────────
+// Tracks whether there is a pending save that hasn't reached the Sheet yet
+let _savePending = false;
+let _saveDebounce = null;
+
+function _localSave() {
+  try { localStorage.setItem('rob_suppliers', JSON.stringify(SUPPLIERS)); } catch {}
+}
+
+function _badgeState(text, keep) {
+  const b = document.getElementById('saved-badge');
+  if (!b) return;
+  clearTimeout(b._t);
+  b.textContent = text;
+  b.classList.add('show');
+  if (!keep) b._t = setTimeout(() => { b.classList.remove('show'); }, 2500);
+}
+
+async function _pushToSheet(suppliers) {
+  // POST via fetch is blocked by CORS preflight on Apps Script.
+  // Solution: encode data as a URL param on a GET request — no preflight, no CORS issues.
+  const encoded = encodeURIComponent(JSON.stringify(suppliers));
+  const url = SCRIPT_URL + '?action=save&suppliers=' + encoded;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  const data = await res.json();
+  if (!data.ok) throw new Error('Sheet error: ' + (data.error || 'unknown'));
+}
+
+// Load from Google Sheets, fall back to localStorage then defaults.
+// Never overwrites localStorage if a pending local save exists.
+async function loadSuppliers() {
+  // If we have unsaved local changes, skip the Sheet load to avoid overwriting them
+  if (_savePending) {
+    try { const s = localStorage.getItem('rob_suppliers'); return s ? JSON.parse(s) : {...DEFAULT_SUPPLIERS}; }
+    catch { return {...DEFAULT_SUPPLIERS}; }
+  }
+  try {
+    const res = await fetch(SCRIPT_URL);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    if (data.ok && Object.keys(data.suppliers).length > 0) {
+      localStorage.setItem('rob_suppliers', JSON.stringify(data.suppliers));
+      return data.suppliers;
+    }
+    // Sheet is empty — seed it with defaults
+    if (data.ok && Object.keys(data.suppliers).length === 0) {
+      const defaults = {...DEFAULT_SUPPLIERS};
+      _pushToSheet(defaults).catch(() => {});
+      return defaults;
+    }
+  } catch(e) { console.warn('Could not load from Google Sheets, using local cache:', e); }
+  try { const s = localStorage.getItem('rob_suppliers'); return s ? JSON.parse(s) : {...DEFAULT_SUPPLIERS}; }
+  catch { return {...DEFAULT_SUPPLIERS}; }
+}
+
+// Debounced save: local write is instant; Sheet write is batched 800ms after last change.
+function saveSuppliers() {
+  _localSave();           // immediate — never lost
+  _savePending = true;
+  _badgeState('⏳ Saving…', true);
+  clearTimeout(_saveDebounce);
+  _saveDebounce = setTimeout(() => _flushToSheet(), 800);
+}
+
+async function _flushToSheet(retries) {
+  retries = retries === undefined ? 2 : retries;
+  const snapshot = JSON.parse(JSON.stringify(SUPPLIERS)); // snapshot at flush time
+  try {
+    await _pushToSheet(snapshot);
+    _savePending = false;
+    _badgeState('✓ Saved');
+  } catch(e) {
+    console.warn('Sheet save failed (attempt ' + (3 - retries) + '):', e);
+    if (retries > 0) {
+      // Retry with back-off: 1.5s, 3s
+      setTimeout(() => _flushToSheet(retries - 1), 1500 * (3 - retries));
+    } else {
+      _savePending = true; // still dirty
+      _badgeState('⚠️ Saved locally — will retry');
+      // Schedule one more attempt after 30s in case it was a transient network blip
+      setTimeout(() => _flushToSheet(0), 30000);
+    }
+  }
+}
+
+let SUPPLIERS = {...DEFAULT_SUPPLIERS};
+
+async function syncSuppliers() {
+  const btn = document.getElementById('sync-btn');
+  if (btn) { btn.textContent = '⏳ Syncing…'; btn.disabled = true; }
+  // If there are unsaved local changes, push them first
+  if (_savePending) {
+    clearTimeout(_saveDebounce);
+    await _flushToSheet(2);
+  } else {
+    // Pull fresh from Sheet
+    try {
+      const res = await fetch(SCRIPT_URL);
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      if (data.ok && Object.keys(data.suppliers).length > 0) {
+        SUPPLIERS = data.suppliers;
+        localStorage.setItem('rob_suppliers', JSON.stringify(SUPPLIERS));
+        renderSupplierTable();
+        _badgeState('✓ Synced from Sheet');
+      }
+    } catch(e) {
+      console.warn('Sync failed:', e);
+      _badgeState('⚠️ Sync failed — using local data');
+    }
+  }
+  if (btn) { btn.textContent = '🔄 Sync'; btn.disabled = false; }
+}
+
+// ── Supplier editor ───────────────────────────────────────────────────────────
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;'); }
+
+function renderSupplierTable() {
+  const q = document.getElementById('sup-search').value.toLowerCase();
+  const tbody = document.getElementById('sup-tbody');
+  tbody.innerHTML = '';
+  const entries = Object.entries(SUPPLIERS)
+    .filter(([k,v]) => !q || k.toLowerCase().includes(q) || v.toLowerCase().includes(q))
+    .sort((a,b) => a[0].localeCompare(b[0]));
+  if (!entries.length) {
+    tbody.innerHTML='<tr><td colspan="3" style="text-align:center;padding:20px;color:var(--grey);">No results</td></tr>';
+    return;
+  }
+  for (const [item, supplier] of entries) {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td><input type="text" value="${esc(item)}" data-orig="${esc(item)}" onchange="renameItem(this)"></td>
+      <td><input type="text" value="${esc(supplier)}" data-item="${esc(item)}" onchange="changeSupplier(this)"></td>
+      <td><button class="del-btn" title="Remove" onclick="deleteItem('${esc(item)}')">✕</button></td>`;
+    tbody.appendChild(tr);
+  }
+}
+
+function renameItem(input) {
+  const orig = input.dataset.orig;
+  const newName = input.value.trim().toUpperCase();
+  if (!newName || newName === orig) return;
+  if (SUPPLIERS[newName] !== undefined) { alert('That item already exists.'); input.value = orig; return; }
+  SUPPLIERS[newName] = SUPPLIERS[orig];
+  delete SUPPLIERS[orig];
+  // Update sibling supplier input's data-item so inline edits still work
+  const row = input.closest('tr');
+  if (row) {
+    const supInput = row.querySelector('input[data-item]');
+    if (supInput) supInput.dataset.item = newName;
+    input.dataset.orig = newName;
+  }
+  saveSuppliers();
+}
+function changeSupplier(input) {
+  const item = input.dataset.item;
+  const val = input.value.trim();
+  if (!val) return;
+  SUPPLIERS[item] = val;
+  saveSuppliers(); // background
+}
+function deleteItem(item) {
+  const backup = SUPPLIERS[item];
+  delete SUPPLIERS[item];
+  renderSupplierTable();
+  saveSuppliers();
+  // Show undo toast
+  showUndo(`Removed "${item}"`, () => {
+    SUPPLIERS[item] = backup;
+    renderSupplierTable();
+    saveSuppliers();
+  });
+}
+
+// Undo toast
+let _undoTimeout = null;
+function showUndo(msg, fn) {
+  let toast = document.getElementById('undo-toast');
+  if (!toast) {
+    toast = document.createElement('div');
+    toast.id = 'undo-toast';
+    toast.style.cssText = 'position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#0f2318;color:#fff;padding:11px 20px;border-radius:10px;font-family:\'DM Sans\',sans-serif;font-size:13px;font-weight:600;display:flex;align-items:center;gap:14px;z-index:9999;box-shadow:0 4px 18px rgba(0,0,0,.3);transition:opacity .2s;';
+    document.body.appendChild(toast);
+  }
+  clearTimeout(_undoTimeout);
+  toast.innerHTML = `<span>${msg}</span><button onclick="__undoFn()" style="background:#2a9d64;border:none;color:#fff;padding:5px 13px;border-radius:6px;font-family:\'DM Sans\',sans-serif;font-size:13px;font-weight:700;cursor:pointer;">Undo</button>`;
+  toast.style.opacity = '1';
+  toast.style.display = 'flex';
+  window.__undoFn = () => { fn(); hideUndo(); };
+  _undoTimeout = setTimeout(hideUndo, 4000);
+}
+function hideUndo() {
+  const t = document.getElementById('undo-toast');
+  if (t) { t.style.opacity = '0'; setTimeout(() => { t.style.display = 'none'; }, 200); }
+  window.__undoFn = null;
+}
+function addNewRow() {
+  const iEl=document.getElementById('new-item');
+  const sEl=document.getElementById('new-supplier');
+  const item=iEl.value.trim().toUpperCase();
+  const sup=sEl.value.trim();
+  if (!item||!sup) { alert('Please fill in both the item name and supplier.'); return; }
+  if (SUPPLIERS[item]) { alert('That item already exists — edit it in the list above.'); return; }
+  SUPPLIERS[item]=sup;
+  iEl.value=''; sEl.value='';
+  document.getElementById('sup-search').value='';
+  renderSupplierTable(); // instant
+  saveSuppliers();       // background
+  iEl.focus();
+}
+
+// ── Page nav ──────────────────────────────────────────────────────────────────
+function showPage(name) {
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));
+  document.getElementById('page-'+name).classList.add('active');
+  document.querySelectorAll('nav button')[name==='orders'?0:1].classList.add('active');
+  if (name==='suppliers') renderSupplierTable();
+}
+
+// ── PDF constants ─────────────────────────────────────────────────────────────
+const CATEGORIES = new Set(["TROPICAL FRUITS","OTHERS","CHILLI & PEPPERS","GREENS","HERBS","LETTUCES","SPROUTS & MICRO HERBS"]);
+const ORDER_X  = [261.8,334.1,406.4,478.8,551.1];
+const ONHAND_X = [223.3,295.6,368.0,440.3,512.6];
+const PCK_X    = 197.0;
+const SHOPS    = ['BAYSIDE','MORNINGTON','STUDPARK','WAVERLEY','KARINGAL'];
+const SHOP_CLS = ['bay','mor','stu','wav','kar'];
+const TOL      = 22;
+
+const $=id=>document.getElementById(id);
+function setStatus(msg,type){const el=$('status');el.textContent=msg;el.className=type;}
+function setProgress(pct,label){$('progress-wrap').style.display='block';$('progress-fill').style.width=pct+'%';$('progress-label').textContent=label;}
+
+// ── PDF parsing ───────────────────────────────────────────────────────────────
+async function parsePDF(file) {
+  const buf=await file.arrayBuffer();
+  const pdf=await pdfjsLib.getDocument({data:buf}).promise;
+
+  // First pass: collect all text items across all pages to auto-detect column positions
+  const allItems = [];
+  for (let p=1;p<=pdf.numPages;p++) {
+    const page=await pdf.getPage(p);
+    const content=await page.getTextContent();
+    for (const item of content.items) {
+      if (item.str.trim()) allItems.push({x:item.transform[4], text:item.str.trim(), page:p});
+    }
+  }
+
+  // Auto-detect the column header x positions from 'BAYSIDE MORNINGTON STUDPARK WAVERLEY KARINGAL' row
+  // We look for the ONH/ORD sub-header row to calibrate ORDER_X and ONHAND_X dynamically
+  // Fall back to hardcoded constants if detection fails
+  let orderX  = [...ORDER_X];
+  let onhandX = [...ONHAND_X];
+  let pckX    = PCK_X;
+
+  // Try to find 'PCK' header token and store column headers to calibrate
+  const headerRowCandidates = {};
+  for (const it of allItems) {
+    const y = Math.round(it.x); // group by page+y
+    const key = `${it.page}_${Math.round(it.x/2)*2}`;
+  }
+
+  const rows=[]; let currentCat='';
+  for (let p=1;p<=pdf.numPages;p++) {
+    setProgress(Math.round((p/pdf.numPages)*80),`Reading page ${p} of ${pdf.numPages}…`);
+    const page=await pdf.getPage(p);
+    const content=await page.getTextContent();
+    const byY={};
+    for (const item of content.items) {
+      if (!item.str.trim()) continue;
+      // Use finer Y bucketing (round to nearest 1pt) to avoid merging adjacent rows
+      const y=Math.round(item.transform[5]);
+      if (!byY[y]) byY[y]=[];
+      byY[y].push({x:item.transform[4],text:item.str.trim()});
+    }
+    const ys=Object.keys(byY).map(Number).sort((a,b)=>b-a);
+    for (const y of ys) {
+      const items=byY[y].sort((a,b)=>a.x-b.x);
+      const rowText=items.map(i=>i.text).join(' ').toUpperCase().trim();
+      if (rowText.includes('MULTI-SHOP')||rowText.includes('BUYER:')||
+          rowText.includes('PAGE:')||rowText==='PCK'||
+          rowText.includes('ONH')||rowText.includes('ORD')||
+          rowText.includes('ONHAND')||rowText.includes('ORDER')||
+          (rowText.includes('BAYSIDE')&&rowText.includes('MORNINGTON'))) continue;
+      if (CATEGORIES.has(rowText)){currentCat=rowText;continue;}
+
+      // Relaxed: item name tokens are anything left of x<200 that isn't purely numeric
+      const nameTokens=[],numericItems=[];
+      for (const item of items){
+        const isNum=/^[\d.]+$/.test(item.text);
+        // Use a generous threshold for item name column — some names may sit up to x=200
+        if (!isNum && item.x < 200) nameTokens.push(item.text);
+        else if (isNum) numericItems.push(item);
+      }
+
+      // Allow rows that have a name but zero numeric values — they just won't have order data
+      // But skip rows with no name at all
+      if (!nameTokens.length) continue;
+      const itemName=nameTokens.join(' ').toUpperCase().trim();
+      if (itemName.length<2) continue;
+
+      let pck=null;
+      const orderVals=[null,null,null,null,null];
+      const bestDist=[999,999,999,999,999];
+      for (const ni of numericItems){
+        const x=ni.x,v=parseFloat(ni.text);
+        // PCK column check — generous tolerance
+        if (Math.abs(x-pckX)<TOL+5){pck=v;continue;}
+        let nDist=999,nIsOrder=false,nIdx=-1;
+        for (let i=0;i<5;i++){
+          const dOH=Math.abs(x-onhandX[i]),dOR=Math.abs(x-orderX[i]);
+          if (dOH<nDist){nDist=dOH;nIsOrder=false;nIdx=i;}
+          if (dOR<nDist){nDist=dOR;nIsOrder=true;nIdx=i;}
+        }
+        if (nIsOrder&&nDist<TOL+5&&nIdx>=0&&nDist<bestDist[nIdx]){bestDist[nIdx]=nDist;orderVals[nIdx]=v;}
+      }
+
+      // Only push rows that have at least a name (no longer require numeric values — some items may just have a pck)
+      const hasAnyOrder = orderVals.some(v=>v!==null);
+      if (!hasAnyOrder && pck===null) continue; // truly empty row, skip
+
+      const supplier=SUPPLIERS[itemName]||'— Not Listed';
+      rows.push({cat:currentCat,item:itemName,supplier,pck,
+        b_ord:orderVals[0],m_ord:orderVals[1],s_ord:orderVals[2],w_ord:orderVals[3],k_ord:orderVals[4]});
+    }
+  }
+  return rows;
+}
+
+// ── Filters & Render ─────────────────────────────────────────────────────────
+let parsedRows=[],pdfFilename='';
+let activeSuppliers=new Set(), activeCategories=new Set();
+let sentItems=new Set(); // tracks items that have been included in a sent/saved PDF
+let sentFilter=null; // null = show all, 'sent' = sent only, 'not-sent' = not sent only
+
+function toggleSentFilter(value, btn) {
+  if (sentFilter===value) {
+    sentFilter=null;
+    btn.classList.remove('active');
+  } else {
+    sentFilter=value;
+    document.querySelectorAll('#sent-filter-pills .pill').forEach(p=>p.classList.remove('active'));
+    btn.classList.add('active');
+  }
+  applyFilters();
+}
+
+function buildFilterPills(rows){
+  // Supplier pills
+  const suppliers=[...new Set(rows.map(r=>r.supplier))].sort();
+  const sWrap=$('supplier-pills');
+  sWrap.innerHTML='';
+  for(const s of suppliers){
+    const p=document.createElement('button');
+    p.className='pill';p.textContent=s;
+    p.onclick=()=>toggleFilter('supplier',s,p);
+    sWrap.appendChild(p);
+  }
+  // Category pills
+  const cats=[...new Set(rows.map(r=>r.cat).filter(Boolean))];
+  const cWrap=$('category-pills');
+  cWrap.innerHTML='';
+  for(const c of cats){
+    const p=document.createElement('button');
+    p.className='pill';p.textContent=c;
+    p.onclick=()=>toggleFilter('category',c,p);
+    cWrap.appendChild(p);
+  }
+}
+
+function toggleFilter(type,value,btn){
+  const set=type==='supplier'?activeSuppliers:activeCategories;
+  if(set.has(value)){set.delete(value);btn.classList.remove('active');}
+  else{set.add(value);btn.classList.add('active');}
+  applyFilters();
+}
+
+function clearFilters(){
+  activeSuppliers.clear();activeCategories.clear();
+  sentFilter=null;
+  document.querySelectorAll('.pill').forEach(p=>p.classList.remove('active'));
+  $('item-search').value='';
+  applyFilters();
+}
+
+function applyFilters(){
+  const q=$('item-search').value.toLowerCase();
+  const filtered=parsedRows.filter(r=>{
+    if(q&&!r.item.toLowerCase().includes(q)) return false;
+    if(activeSuppliers.size&&!activeSuppliers.has(r.supplier)) return false;
+    if(activeCategories.size&&!activeCategories.has(r.cat)) return false;
+    if(sentFilter==='sent'&&!sentItems.has(r.item)) return false;
+    if(sentFilter==='not-sent'&&sentItems.has(r.item)) return false;
+    return true;
+  });
+  const hasFilter=q||activeSuppliers.size||activeCategories.size||sentFilter;
+  $('clear-filters').style.display=hasFilter?'inline-block':'none';
+  $('filter-count').textContent=hasFilter?`Showing ${filtered.length} of ${parsedRows.length} items`:'';
+  renderTable(filtered);
+  renderCards(filtered);
+  const oneSup=activeSuppliers.size===1;
+  const hasFiltered=filtered.length>0;
+  const actionBar=$('action-bar');
+  if(parsedRows.length){
+    actionBar.style.display='flex';
+    // Save as PDF and Share only when exactly one supplier selected
+    $('supplier-pdf-btn').style.display=oneSup?'flex':'none';
+    $('supplier-share-btn').style.display=oneSup?'flex':'none';
+    // Preview PDF available whenever there is filtered data
+    $('supplier-preview-btn').style.display=hasFiltered?'flex':'none';
+    // Market checklist always shown
+    $('market-checklist-btn').style.display='flex';
+    // Share Selected shown when items are selected
+    $('share-selected-btn').style.display=selectedItems.size>0?'flex':'none';
+  } else { actionBar.style.display='none'; }
+  $('supplier-pdf-hint').style.display='none';
+}
+
+function renderTable(rows){
+  const tbl=$('preview-table');
+  tbl.innerHTML='';
+  const thead=tbl.createTHead(),hr=thead.insertRow();
+  if(selectMode){
+    const thCk=document.createElement('th');thCk.className='th-fixed';thCk.style.width='36px';
+    // Select all checkbox in header
+    const ckAll=document.createElement('input');ckAll.type='checkbox';ckAll.id='select-all-ck';
+    ckAll.style.cssText='width:16px;height:16px;accent-color:var(--green2);cursor:pointer;';
+    ckAll.title='Select all visible';
+    ckAll.onchange=()=>toggleSelectAll(ckAll.checked);
+    thCk.appendChild(ckAll);
+    hr.appendChild(thCk);
+  }
+  ['ITEM','SUPPLIER','PCK'].forEach(h=>{
+    const th=document.createElement('th');th.className='th-fixed';th.textContent=h;hr.appendChild(th);
+  });
+  SHOPS.forEach((s,i)=>{
+    const th=document.createElement('th');th.className=SHOP_CLS[i];th.textContent=s;hr.appendChild(th);
+  });
+  const thTot=document.createElement('th');thTot.className='th-fixed';thTot.textContent='TOTAL';hr.appendChild(thTot);
+  const tbody=tbl.createTBody();
+  let lastCat='';
+  for(const r of rows){
+    if(r.cat!==lastCat){
+      lastCat=r.cat;
+      const cr=tbody.insertRow();cr.className='cat-row';
+      const td=cr.insertCell();td.colSpan=selectMode?10:9;td.textContent=r.cat;
+    }
+    const row=tbody.insertRow();
+    if(selectMode){
+      const tdCk=row.insertCell();
+      const ck=document.createElement('input');ck.type='checkbox';
+      ck.checked=selectedItems.has(r.item);
+      ck.style.cssText='width:16px;height:16px;cursor:pointer;accent-color:var(--green);';
+      ck.onchange=()=>toggleItemSelection(r.item);
+      tdCk.appendChild(ck);
+      tdCk.style.cssText='text-align:center;vertical-align:middle;';
+      row.style.cursor='pointer';
+      row.onclick=(e)=>{ if(e.target!==ck){ck.checked=!ck.checked;toggleItemSelection(r.item);} };
+    }
+    const tdI=row.insertCell();
+    // Show package icon if item has been sent — click to undo
+    if(sentItems.has(r.item)){
+      tdI.innerHTML=`<span class="undo-sent-btn" data-item="${r.item.replace(/"/g,'&quot;')}" style="color:#16a34a;font-size:13px;margin-right:4px;cursor:pointer;user-select:none;" title="Click to undo sent">📦</span>${r.item}`;
+      row.style.opacity='0.55';
+    } else {
+      tdI.textContent=r.item;
+    }
+    tdI.className='td-item';
+    if(selectedItems.has(r.item)) row.style.background='#e6f7ef';
+    const tdS=row.insertCell();tdS.textContent=r.supplier;
+    tdS.className=r.supplier==='— Not Listed'?'not-listed':'sup-cell';
+    const tdP=row.insertCell();tdP.textContent=r.pck??'';
+    const vals=[r.b_ord,r.m_ord,r.s_ord,r.w_ord,r.k_ord];
+    const keys=['b_ord','m_ord','s_ord','w_ord','k_ord'];
+    const totalCell=row.insertCell(); // create total cell now, fill after inputs
+    totalCell.style.cssText='font-weight:700;background:#f0fdf4;color:var(--green);text-align:center;min-width:44px;';
+
+    // Recalculate and update total cell
+    function recalcTotal(){
+      const t=keys.reduce((s,k)=>s+(r[k]||0),0);
+      totalCell.textContent=t>0?+t.toFixed(2):'';
+    }
+
+    vals.forEach((v,i)=>{
+      const td=row.insertCell();
+      td.className=SHOP_CLS[i];
+      td.style.cssText='padding:2px 3px;';
+      const isOverride=r._overrides&&r._overrides[keys[i]];
+      const inp=document.createElement('input');
+      inp.type='number';
+      inp.min='0';
+      inp.step='0.25';
+      inp.value=v==null?'':v;
+      inp.style.cssText=`width:100%;min-width:36px;padding:3px 4px;border:1.5px solid ${isOverride?'#f59e0b':'transparent'};border-radius:5px;font-family:'DM Sans',sans-serif;font-size:12px;font-weight:${isOverride?'700':'400'};text-align:center;background:${isOverride?'#fffbeb':'transparent'};color:${v?'inherit':'#bbb'};box-sizing:border-box;-moz-appearance:textfield;`;
+      inp.addEventListener('focus',()=>{inp.style.border='1.5px solid var(--green2)';inp.style.background='#f0fdf4';inp.select();});
+      inp.addEventListener('blur',()=>{
+        const newVal=inp.value===''?null:parseFloat(inp.value);
+        const orig=v; // original parsed value
+        r[keys[i]]=newVal;
+        if(!r._overrides) r._overrides={};
+        // Mark as override if different from original
+        r._overrides[keys[i]]=newVal!==orig;
+        const isOvr=r._overrides[keys[i]];
+        inp.style.border=`1.5px solid ${isOvr?'#f59e0b':'transparent'}`;
+        inp.style.background=isOvr?'#fffbeb':'transparent';
+        inp.style.fontWeight=isOvr?'700':'400';
+        inp.style.color=newVal?'inherit':'#bbb';
+        recalcTotal();
+      });
+      inp.addEventListener('keydown',e=>{if(e.key==='Enter')inp.blur();if(e.key==='Escape'){inp.value=v==null?'':v;inp.blur();}});
+      // Prevent row click (select mode) when editing
+      inp.addEventListener('click',e=>e.stopPropagation());
+      td.appendChild(inp);
+    });
+
+    // Move total cell to end (we inserted it before store cells)
+    row.appendChild(totalCell);
+    recalcTotal();
+  }
+  if(!rows.length){
+    const er=tbody.insertRow();const td=er.insertCell();
+    td.colSpan=selectMode?10:9;td.style.cssText='text-align:center;padding:24px;color:var(--grey);font-style:italic;';
+    td.textContent='No items match your filters.';
+  }
+  // Ensure correct view shown
+  const isMob=window.innerWidth<=640;
+  document.querySelector('.table-scroll').style.display=isMob?'none':'block';
+}
+
+function renderCards(rows){
+  const wrap=$('card-list');
+  wrap.innerHTML='';
+  // Use matchMedia instead of innerWidth — reliable regardless of zoom/viewport
+  const isMobile=window.matchMedia('(max-width:640px)').matches;
+  $('card-list').style.display=isMobile?'block':'none';
+  document.querySelector('.table-scroll').style.display=isMobile?'none':'block';
+  if(!rows.length){
+    wrap.innerHTML='<p style="text-align:center;padding:24px;color:var(--grey);font-style:italic;">No items match your filters.</p>';
+    return;
+  }
+  // Select-all row at top of card list on mobile
+  if(selectMode && isMobile){
+    const allRow=document.createElement('div');
+    const allSelected=rows.length>0&&rows.every(r=>selectedItems.has(r.item));
+    const someSelected=rows.some(r=>selectedItems.has(r.item));
+    allRow.style.cssText='display:flex;align-items:center;gap:10px;background:#fff;border:1.5px solid var(--border);border-radius:10px;padding:12px 14px;margin-bottom:8px;cursor:pointer;';
+    allRow.innerHTML=`
+      <input type="checkbox" id="select-all-ck" ${allSelected?'checked':''} style="width:20px;height:20px;accent-color:var(--green2);cursor:pointer;flex-shrink:0;">
+      <span style="font-size:14px;font-weight:700;color:var(--dark);">Select all visible</span>
+      <span style="margin-left:auto;font-size:12px;color:var(--grey);">${rows.length} items</span>`;
+    const ck=allRow.querySelector('input');
+    ck.indeterminate=someSelected&&!allSelected;
+    ck.onchange=(e)=>{e.stopPropagation();toggleSelectAll(ck.checked);};
+    allRow.onclick=(e)=>{if(e.target!==ck){ck.checked=!ck.checked;ck.indeterminate=false;toggleSelectAll(ck.checked);}};
+    wrap.appendChild(allRow);
+  }
+  const shops=['BAYSIDE','MORNINGTON','STUDPARK','WAVERLEY','KARINGAL'];
+  const cls=['bay','mor','stu','wav','kar'];
+  const short=['BAY','MOR','STU','WAV','KAR'];
+  const keys=['b_ord','m_ord','s_ord','w_ord','k_ord'];
+  let lastCat='';
+  for(const r of rows){
+    if(r.cat!==lastCat){
+      lastCat=r.cat;
+      const h=document.createElement('div');
+      h.className='cat-heading';h.textContent=r.cat;
+      wrap.appendChild(h);
+    }
+    const isSelected = selectedItems.has(r.item);
+    const ckHtml = selectMode
+      ? `<input type="checkbox" ${isSelected?'checked':''} style="width:20px;height:20px;accent-color:var(--green);cursor:pointer;flex-shrink:0;" onclick="event.stopPropagation();toggleItemSelection('${r.item.replace(/'/g,"\\'")}');renderCards(getFiltered());">`
+      : '';
+    const vals=keys.map(k=>r[k]);
+    const total=vals.reduce((s,v)=>s+(v||0),0);
+    const card=document.createElement('div');
+    card.className='item-card';
+    card.dataset.item=r.item;
+    if(isSelected) card.style.cssText='background:#e6f7ef;border:1.5px solid var(--green2);border-radius:10px;padding:10px 12px;margin-bottom:8px;box-shadow:0 1px 3px rgba(0,0,0,.05);';
+    const supClass=r.supplier==='— Not Listed'?'not-listed':'';
+    const storesHtml=vals.map((v,i)=>{
+      const isOvr=r._overrides&&r._overrides[keys[i]];
+      return `<div class="store-cell ${cls[i]}${!v?' empty':''}" style="${isOvr?'border:1.5px solid #f59e0b;background:#fffbeb;':''}">
+        <div class="store-name">${short[i]}</div>
+        <input type="number" min="0" step="0.25"
+          data-item="${r.item.replace(/"/g,'&quot;')}" data-key="${keys[i]}"
+          value="${v??''}"
+          placeholder="—"
+          style="width:100%;border:none;background:transparent;text-align:center;font-family:'DM Sans',sans-serif;font-size:13px;font-weight:${isOvr?'700':'600'};color:${v?'inherit':'#aaa'};padding:0;-moz-appearance:textfield;outline:none;"
+          onclick="event.stopPropagation();"
+        />
+      </div>`;
+    }).join('');
+    const isSent = sentItems.has(r.item);
+    const cardTotal = vals.reduce((s,v)=>s+(v||0),0);
+    card.innerHTML=`
+      <div class="card-top" style="${isSent?'opacity:0.55':''}">
+        <div style="flex:1">
+          <div class="card-item">${isSent?`<span class="undo-sent-btn" data-item="${r.item.replace(/"/g,'&quot;')}" style="cursor:pointer;user-select:none;" title="Click to undo sent">📦 </span>`:''}${r.item}</div>
+          <div class="card-supplier ${supClass}">${r.supplier}</div>
+        </div>
+        <div class="card-total" data-total-item="${r.item.replace(/"/g,'&quot;')}">${cardTotal||'—'}<span>TOTAL</span></div>
+        ${ckHtml}
+      </div>
+      <div class="card-stores" style="${isSent?'opacity:0.55':''}">${storesHtml}</div>`;
+    if(selectMode){
+      card.onclick=(e)=>{
+        // Prevent tapping store inputs from triggering selection
+        if(e.target.tagName==='INPUT') return;
+        toggleItemSelection(r.item);
+      };
+    }
+    wrap.appendChild(card);
+  }
+}
+
+function renderPreview(rows,filename){
+  buildFilterPills(rows);
+  activeSuppliers.clear();activeCategories.clear();
+  selectedItems.clear();
+  sentItems.clear();
+  sentFilter=null;
+  document.querySelectorAll('#sent-filter-pills .pill').forEach(p=>p.classList.remove('active'));
+  selectMode=false;
+  $('item-search').value='';
+  $('clear-filters').style.display='none';
+  $('filter-count').textContent='';
+  $('select-mode-btn').style.display='inline-block';
+  $('selection-bar').style.display='none';
+  // Show action bar with preview + market checklist on load
+  $('action-bar').style.display='flex';
+  $('supplier-pdf-btn').style.display='none';
+  $('supplier-preview-btn').style.display='flex';
+  $('supplier-share-btn').style.display='none';
+  $('market-checklist-btn').style.display='flex';
+  $('share-selected-btn').style.display='none';
+  renderTable(rows);
+  renderCards(rows);
+  $('preview-title').textContent=`${rows.length} items — ${filename}`;
+  $('preview-wrap').style.display='block';
+  updateSummaryBar();
+}
+
+// ── Excel export ──────────────────────────────────────────────────────────────
+function exportExcel(rows,filename){
+  // Export currently filtered rows
+  const q=$('item-search').value.toLowerCase();
+  const toExport=rows.filter(r=>{
+    if(q&&!r.item.toLowerCase().includes(q)) return false;
+    if(activeSuppliers.size&&!activeSuppliers.has(r.supplier)) return false;
+    if(activeCategories.size&&!activeCategories.has(r.cat)) return false;
+    return true;
+  });
+  const headers=['CATEGORY','ITEM NAME','SUPPLIER','PCK',...SHOPS.map(s=>s+' ORDER'),'TOTAL'];
+  const wsData=[headers];
+  let lastCat='';
+  for(const r of toExport){
+    if(r.cat!==lastCat){lastCat=r.cat;wsData.push([r.cat,'','','','','','','','','']);}
+    const tot=[r.b_ord,r.m_ord,r.s_ord,r.w_ord,r.k_ord].reduce((s,v)=>s+(v||0),0);
+    wsData.push([r.cat,r.item,r.supplier,r.pck??'',r.b_ord??'',r.m_ord??'',r.s_ord??'',r.w_ord??'',r.k_ord??'',tot||'']);
+  }
+  const wb=XLSX.utils.book_new();
+  const ws=XLSX.utils.aoa_to_sheet(wsData);
+  ws['!cols']=[{wch:20},{wch:32},{wch:18},{wch:6},...Array(5).fill({wch:14}),{wch:10}];
+  XLSX.utils.book_append_sheet(wb,ws,'Orders');
+  XLSX.writeFile(wb,filename.replace(/\.pdf$/i,'')+'_WithSuppliers.xlsx');
+}
+
+// ── Events ────────────────────────────────────────────────────────────────────
+async function handleFile(file){
+  if (!file||!file.name.toLowerCase().endsWith('.pdf')){setStatus('Please upload a PDF file.','error');return;}
+  pdfFilename=file.name;
+  $('download-btn').style.display='none';$('reset-btn').style.display='none';
+  $('preview-wrap').style.display='none';
+  setStatus('Reading your PDF…','info');$('progress-wrap').style.display='block';
+  try {
+    parsedRows=await parsePDF(file);
+    setProgress(100,'Done!');
+    if (!parsedRows.length){setStatus('No order data found — is this the right PDF?','error');return;}
+    const nl=parsedRows.filter(r=>r.supplier==='— Not Listed').length;
+    setStatus(`✅ ${parsedRows.length} items loaded.`+(nl?` ${nl} items have no supplier matched.`:' All suppliers matched!'),'success');
+    renderPreview(parsedRows,pdfFilename);
+    $('download-btn').style.display='block';$('reset-btn').style.display='block';
+  } catch(e){setStatus('Error: '+e.message,'error');console.error(e);}
+}
+
+// ── Start Again — clears everything and reloads suppliers ────────────────────
+async function startAgain() {
+  // Reset all state
+  parsedRows = [];
+  pdfFilename = '';
+  selectMode = false;
+  selectedItems.clear();
+  activeSuppliers.clear();
+  activeCategories.clear();
+  sentItems.clear();
+  sentFilter = null;
+  $('summary-bar').style.display = 'none';
+
+  // Reset UI
+  $('file-input').value = '';
+  $('status').className = '';
+  $('progress-wrap').style.display = 'none';
+  $('preview-wrap').style.display = 'none';
+  $('download-btn').style.display = 'none';
+  $('reset-btn').style.display = 'none';
+  $('supplier-actions').style.display = 'none';
+  $('supplier-pdf-hint').style.display = 'none';
+  $('select-mode-btn').style.display = 'none';
+  $('selection-bar').style.display = 'none';
+
+  // Switch to orders page
+  showPage('orders');
+
+  // Reload suppliers from Google Sheets (only if no pending local save)
+  const btn = document.getElementById('refresh-btn');
+  btn.textContent = '⏳ Loading…';
+  btn.disabled = true;
+  try {
+    if (_savePending) {
+      // Flush local changes first, then skip reload (our version is newer)
+      await _flushToSheet(2);
+    } else {
+      const res = await fetch(SCRIPT_URL);
+      const data = await res.json();
+      if (data.ok && Object.keys(data.suppliers).length > 0) {
+        SUPPLIERS = data.suppliers;
+        localStorage.setItem('rob_suppliers', JSON.stringify(SUPPLIERS));
+      }
+    }
+  } catch(e) { console.warn('Could not refresh suppliers:', e); }
+  btn.textContent = '🔄 Start Again';
+  btn.disabled = false;
+}
+
+// ── Select mode ───────────────────────────────────────────────────────────────
+let selectMode = false;
+let selectedItems = new Set();
+
+function toggleSelectMode() {
+  selectMode = !selectMode;
+  selectedItems.clear();
+  const btn = document.getElementById('select-mode-btn');
+  const bar = document.getElementById('selection-bar');
+  if (selectMode) {
+    btn.textContent = '✕ Exit select';
+    btn.style.background = '#fdecea';
+    btn.style.borderColor = 'var(--red)';
+    btn.style.color = 'var(--red)';
+    bar.style.display = 'flex';
+  } else {
+    cancelSelectMode();
+  }
+  renderTable(getFiltered());
+  renderCards(getFiltered());
+}
+
+function cancelSelectMode() {
+  selectMode = false;
+  selectedItems.clear();
+  const btn = document.getElementById('select-mode-btn');
+  btn.textContent = '☐ Select items';
+  btn.style.background = '#fff';
+  btn.style.borderColor = 'var(--border)';
+  btn.style.color = 'var(--mid)';
+  document.getElementById('selection-bar').style.display = 'none';
+  document.getElementById('action-bar').style.display = 'none';
+  const shareSelBtn = $('share-selected-btn');
+  if(shareSelBtn) shareSelBtn.style.display = 'none';
+  renderTable(getFiltered());
+  renderCards(getFiltered());
+}
+
+function toggleItemSelection(itemName) {
+  if (selectedItems.has(itemName)) selectedItems.delete(itemName);
+  else selectedItems.add(itemName);
+  updateSelectionUI();
+  // Update only the affected card visually — don't rebuild the whole list
+  // This prevents iOS scroll-jump and loss of position
+  const isNowSelected = selectedItems.has(itemName);
+  document.querySelectorAll('.item-card').forEach(card => {
+    if (card.dataset.item !== itemName) return;
+    const ck = card.querySelector('input[type=checkbox]');
+    if (ck) ck.checked = isNowSelected;
+    if (isNowSelected) {
+      card.style.background = '#e6f7ef';
+      card.style.border = '1.5px solid var(--green2)';
+    } else {
+      card.style.background = '';
+      card.style.border = '';
+    }
+  });
+}
+
+function toggleSelectAll(checked) {
+  const visible = getFiltered();
+  if (checked) {
+    visible.forEach(r => selectedItems.add(r.item));
+  } else {
+    visible.forEach(r => selectedItems.delete(r.item));
+  }
+  updateSelectionUI();
+  applyFilters();
+}
+
+function updateSelectionUI() {
+  const count = selectedItems.size;
+  const hasSel = count > 0;
+  // Update count label
+  const countEl = $('selection-count');
+  if(countEl) countEl.textContent = `${count} item${count!==1?'s':''} selected`;
+  // Sync select-all checkbox state
+  // Sync select-all checkbox (could be in table header or card list)
+  const allCk = $('select-all-ck');
+  if (allCk) {
+    const visible = getFiltered();
+    const allSelected = visible.length > 0 && visible.every(r => selectedItems.has(r.item));
+    const someSelected = visible.some(r => selectedItems.has(r.item));
+    allCk.checked = allSelected;
+    allCk.indeterminate = someSelected && !allSelected;
+  }
+  // Show/hide share selected button
+  const shareSelBtn = $('share-selected-btn');
+  if(shareSelBtn) shareSelBtn.style.display = hasSel ? 'flex' : 'none';
+  // Show/hide action bar
+  const actionBar = $('action-bar');
+  if(actionBar) actionBar.style.display = hasSel || activeSuppliers.size===1 ? 'flex' : 'none';
+  // Market checklist btn always visible when data loaded (but action bar only shows when supplier or selection active)
+  if(actionBar && parsedRows.length) {
+    $('market-checklist-btn').style.display = 'flex';
+    if(!hasSel && activeSuppliers.size!==1) actionBar.style.display = 'flex';
+  }
+  // Show/hide selection bar
+  $('selection-bar').style.display = selectMode ? 'flex' : 'none';
+}
+
+async function shareSelection() {
+  if (!selectedItems.size) { alert('No items selected.'); return; }
+  const selected = parsedRows.filter(r => selectedItems.has(r.item));
+  await shareAsPDF('Custom Order', selected);
+}
+
+// ── Init: always load fresh from Google Sheets on startup ────────────────────
+(async () => {
+  // Show localStorage data instantly so the app feels responsive
+  try {
+    const cached = localStorage.getItem('rob_suppliers');
+    if (cached) SUPPLIERS = JSON.parse(cached);
+  } catch {}
+
+  // Then fetch fresh from Sheet in background — update silently if different
+  if (!_savePending) {
+    try {
+      const res = await fetch(SCRIPT_URL);
+      if (res.ok) {
+        const data = await res.json();
+        if (data.ok && Object.keys(data.suppliers).length > 0) {
+          SUPPLIERS = data.suppliers;
+          localStorage.setItem('rob_suppliers', JSON.stringify(SUPPLIERS));
+          // If the suppliers page is open, re-render with fresh data
+          const suppPage = document.getElementById('page-suppliers');
+          if (suppPage && suppPage.classList.contains('active')) renderSupplierTable();
+        }
+      }
+    } catch(e) { console.warn('Startup Sheet fetch failed, using local cache:', e); }
+  }
+})();
+
+$('file-input').addEventListener('change',e=>{if(e.target.files[0])handleFile(e.target.files[0]);});
+
+$('supplier-pdf-btn').addEventListener('click', () => {
+  const supplierName = [...activeSuppliers][0];
+  const filtered = getFiltered();
+  generateSupplierPDF(supplierName, filtered);
+});
+
+$('supplier-preview-btn').addEventListener('click', () => {
+  const keys = ['b_ord','m_ord','s_ord','w_ord','k_ord'];
+  let rows, label;
+  if (selectedItems.size > 0) {
+    rows = parsedRows.filter(r => selectedItems.has(r.item));
+    label = 'Selected Items';
+  } else {
+    rows = getFiltered();
+    label = activeSuppliers.size===1 ? [...activeSuppliers][0]
+          : activeSuppliers.size>1  ? [...activeSuppliers].join(' + ')
+          : activeCategories.size   ? [...activeCategories].join(' + ')
+          : 'All Items';
+  }
+  if (!rows.length) { alert('No items with orders to preview.'); return; }
+  showPdfPreview(label, rows);
+});
+
+$('market-checklist-btn').addEventListener('click', () => {
+  if (!parsedRows.length) { alert('No items to include in checklist.'); return; }
+  generateMarketChecklist(parsedRows);
+});
+
+$('supplier-share-btn').addEventListener('click', async () => {
+  const supplierName = activeSuppliers.size===1 ? [...activeSuppliers][0] : 'Custom Selection';
+  const filtered = getFiltered();
+  await shareAsPDF(supplierName, filtered);
+});
+
+
+function shareAsText(supplierName, rows) {
+  const date = new Date().toLocaleDateString('en-AU', {day:'2-digit', month:'short', year:'numeric'});
+  const keys  = ['b_ord','m_ord','s_ord','w_ord','k_ord'];
+  const shops = ['Bayside','Mornington','Studpark','Waverley','Karingal'];
+
+  // Build text message
+  let msg = `🥬 ROB's Order — ${supplierName}\n`;
+  msg += `📅 ${date}\n`;
+  msg += `${'─'.repeat(30)}\n`;
+
+  // Group by category
+  let lastCat = '';
+  for (const r of rows) {
+    if (r.cat && r.cat !== lastCat) {
+      lastCat = r.cat;
+      msg += `\n${r.cat}\n`;
+    }
+    const total = keys.reduce((s,k) => s + (r[k]||0), 0);
+    if (!total) continue; // skip items with no quantities
+    msg += `• ${r.item}`;
+    // Add per-shop breakdown if more than one shop has quantity
+    const shopParts = shops.map((s,i) => r[keys[i]] ? `${s.slice(0,3)}: ${r[keys[i]]}` : null).filter(Boolean);
+    if (shopParts.length > 1) msg += ` (${shopParts.join(', ')})`;
+    else msg += ` x${total}`;
+    msg += `\n`;
+  }
+
+  msg += `\n${'─'.repeat(30)}\n`;
+  msg += `${rows.filter(r=>keys.reduce((s,k)=>s+(r[k]||0),0)>0).length} items • `;
+  msg += `${rows.reduce((s,r)=>s+keys.reduce((a,k)=>a+(r[k]||0),0),0)} total units\n`;
+  msg += `\nSent via ROB's Order Tool`;
+
+  if (navigator.share) {
+    navigator.share({ title: `Order for ${supplierName}`, text: msg })
+      .then(() => markAsSent(rows))
+      .catch(e => { if (e.name !== 'AbortError') fallbackCopyText(msg); });
+  } else {
+    fallbackCopyText(msg);
+  }
+}
+
+function fallbackCopyText(text) {
+  navigator.clipboard.writeText(text).then(() => {
+    showToast('📋 Order copied to clipboard — paste into your message app');
+  }).catch(() => {
+    // Last resort — show in a textarea
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:80vw;height:60vh;z-index:9999;font-size:13px;padding:12px;border-radius:10px;border:1.5px solid #2a9d64;';
+    document.body.appendChild(ta);
+    ta.select();
+    showToast('📋 Select all and copy, then paste into your message app');
+    setTimeout(() => ta.remove(), 15000);
+  });
+}
+
+// ── Card store input editing (mobile) ─────────────────────────────────────────
+document.addEventListener('change', e => {
+  const inp = e.target;
+  if (!inp.dataset.item || !inp.dataset.key) return;
+  const itemName = inp.dataset.item;
+  const key = inp.dataset.key;
+  const r = parsedRows.find(r => r.item === itemName);
+  if (!r) return;
+  const orig = r[key];
+  const newVal = inp.value === '' ? null : parseFloat(inp.value);
+  r[key] = newVal;
+  if (!r._overrides) r._overrides = {};
+  r._overrides[key] = newVal !== orig;
+  // Update card total
+  const keys = ['b_ord','m_ord','s_ord','w_ord','k_ord'];
+  const newTotal = keys.reduce((s,k) => s + (r[k]||0), 0);
+  const totalEl = document.querySelector(`[data-total-item="${itemName.replace(/"/g,'&quot;')}"]`);
+  if (totalEl) totalEl.childNodes[0].textContent = newTotal || '—';
+  // Style the input cell
+  const cell = inp.closest('.store-cell');
+  if (cell) {
+    cell.style.border = r._overrides[key] ? '1.5px solid #f59e0b' : '';
+    cell.style.background = r._overrides[key] ? '#fffbeb' : '';
+    inp.style.fontWeight = r._overrides[key] ? '700' : '600';
+  }
+});
+
+// ── Undo sent ─────────────────────────────────────────────────────────────────
+function undoSent(itemName) {
+  sentItems.delete(itemName);
+  updateSummaryBar();
+  applyFilters();
+  showToast(`↩️ "${itemName}" marked as not sent`);
+}
+
+function showToast(msg) {
+  let toast = $('undo-toast');
+  if (!toast) {
+    toast = document.createElement('div');
+    toast.id = 'undo-toast';
+    toast.style.cssText = 'position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#0f2318;color:#7aad8e;padding:10px 20px;border-radius:99px;font-family:"DM Sans",sans-serif;font-size:13px;font-weight:600;box-shadow:0 4px 16px rgba(0,0,0,.3);z-index:9999;border:1px solid #2d4a38;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap;';
+    document.body.appendChild(toast);
+  }
+  toast.textContent = msg;
+  toast.style.opacity = '1';
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => { toast.style.opacity = '0'; }, 2500);
+}
+
+// Event delegation — catch clicks on any undo-sent-btn in table or cards
+document.addEventListener('click', e => {
+  const btn = e.target.closest('.undo-sent-btn');
+  if (!btn) return;
+  e.stopPropagation();
+  undoSent(btn.dataset.item);
+});
+function markAsSent(rows) {
+  for (const r of rows) sentItems.add(r.item);
+  updateSummaryBar();
+  // Re-apply filters so sent/not-sent filter updates live
+  applyFilters();
+}
+
+function updateSummaryBar() {
+  const total = parsedRows.length;
+  const sent  = parsedRows.filter(r => sentItems.has(r.item)).length;
+  const bar   = $('summary-bar');
+  if (!total) { bar.style.display = 'none'; return; }
+  bar.style.display = 'flex';
+  const pct = Math.round((sent / total) * 100);
+  $('summary-sent-count').textContent = sent;
+  $('summary-total-count').textContent = total;
+  $('summary-fill').style.width = pct + '%';
+  $('summary-pct').textContent = pct + '%';
+  const remaining = total - sent;
+  $('summary-label').textContent = remaining === 0
+    ? '🎉 All items sent!'
+    : `${remaining} item${remaining!==1?'s':''} remaining to send`;
+}
+
+async function shareAsPDF(supplierName, rows) {
+  const { jsPDF } = window.jspdf;
+  const date = new Date().toLocaleDateString('en-AU', {day:'2-digit',month:'short',year:'numeric'});
+  const keys  = ['b_ord','m_ord','s_ord','w_ord','k_ord'];
+  const short = ['BAYSIDE','MORNINGTON','STUDPARK','WAVERLEY','KARINGAL'];
+  const shopColors = [[37,99,235],[190,24,93],[180,83,9],[21,128,61],[109,40,217]];
+  const shopBgs    = [[219,234,254],[252,231,243],[254,243,199],[220,252,231],[237,233,254]];
+
+  const doc = new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
+  const pageW = doc.internal.pageSize.getWidth();
+
+  doc.setFillColor(15,35,24); doc.rect(0,0,pageW,40,'F');
+  doc.setTextColor(42,157,100); doc.setFontSize(20); doc.setFont('helvetica','bold');
+  doc.text("ROB's Order",14,16);
+  doc.setTextColor(122,173,142); doc.setFontSize(9); doc.setFont('helvetica','normal');
+  doc.text('Multi-Shop Order',14,22);
+  doc.setFillColor(26,58,40); doc.roundedRect(pageW-50,8,36,10,2,2,'F');
+  doc.setTextColor(122,173,142); doc.setFontSize(9); doc.text(date,pageW-32,14.5,{align:'center'});
+  doc.setFillColor(26,58,40); doc.roundedRect(14,26,pageW-28,10,2,2,'F');
+  doc.setTextColor(122,173,142); doc.setFontSize(8); doc.text('ORDER FOR',18,31);
+  doc.setTextColor(255,255,255); doc.setFontSize(12); doc.setFont('helvetica','bold');
+  doc.text(supplierName,18,36);
+
+  const totalUnits = rows.reduce((s,r)=>s+keys.reduce((a,k)=>a+(r[k]||0),0),0);
+  doc.setFillColor(230,247,239); doc.rect(0,42,pageW,12,'F');
+  doc.setTextColor(26,122,74); doc.setFont('helvetica','bold'); doc.setFontSize(13);
+  doc.text(String(rows.length),pageW/6,48,{align:'center'});
+  doc.text(String(totalUnits),pageW/2,48,{align:'center'});
+  doc.setFont('helvetica','normal'); doc.setFontSize(7); doc.setTextColor(107,127,114);
+  doc.text('ITEMS',pageW/6,52,{align:'center'});
+  doc.text('TOTAL UNITS',pageW/2,52,{align:'center'});
+
+  const tableBody=[];
+  let lastCat='';
+  for(const r of rows){
+    if(r.cat&&r.cat!==lastCat){lastCat=r.cat;tableBody.push([{content:r.cat,colSpan:8,styles:{fillColor:[219,234,254],textColor:[30,58,95],fontStyle:'bold',fontSize:8,cellPadding:3}}]);}
+    const total=keys.reduce((s,k)=>s+(r[k]||0),0);
+    tableBody.push([r.item,{content:r.pck!=null?String(r.pck):'—',styles:{textColor:[107,127,114],halign:'center'}},...[0,1,2,3,4].map(i=>({content:r[keys[i]]!=null?String(r[keys[i]]):'—',styles:{textColor:r[keys[i]]?shopColors[i]:[180,180,180],fillColor:r[keys[i]]?shopBgs[i]:[250,250,250],fontStyle:r[keys[i]]?'bold':'normal'}})),{content:total?String(total):'—',styles:{textColor:[26,122,74],fillColor:[230,247,239],fontStyle:'bold'}}]);
+  }
+
+  doc.autoTable({
+    startY:58,
+    head:[[{content:'ITEM',styles:{fillColor:[15,35,24],textColor:[255,255,255],fontStyle:'bold'}},{content:'PCK',styles:{fillColor:[45,74,56],textColor:[255,255,255],fontStyle:'bold',halign:'center'}},...short.map((s,i)=>({content:s.slice(0,3),styles:{fillColor:shopColors[i],textColor:[255,255,255],fontStyle:'bold',halign:'center'}})),{content:'TOTAL',styles:{fillColor:[26,122,74],textColor:[255,255,255],fontStyle:'bold',halign:'center'}}]],
+    body:tableBody,
+    columnStyles:{0:{cellWidth:58},1:{halign:'center',cellWidth:14},2:{halign:'center',cellWidth:18},3:{halign:'center',cellWidth:18},4:{halign:'center',cellWidth:18},5:{halign:'center',cellWidth:18},6:{halign:'center',cellWidth:18},7:{halign:'center',cellWidth:16}},
+    styles:{fontSize:9,cellPadding:3},
+    headStyles:{fontSize:8,halign:'center'},
+    margin:{left:14,right:14},
+    didDrawPage:(data)=>{const pgH=doc.internal.pageSize.getHeight();doc.setFontSize(8);doc.setTextColor(150,150,150);doc.text(`Generated by ROB's Order Tool • ${date}`,pageW/2,pgH-8,{align:'center'});}
+  });
+
+  const safeName = supplierName.replace(/[^a-z0-9]/gi,'_');
+  const pdfBlob = doc.output('blob');
+  const pdfFile = new File([pdfBlob], `Order_${safeName}_${date.replace(/ /g,'_')}.pdf`, {type:'application/pdf'});
+
+  // Try native share with file (works on mobile)
+  if (navigator.share && navigator.canShare && navigator.canShare({files:[pdfFile]})) {
+    try {
+      await navigator.share({
+        title: `Order for ${supplierName}`,
+        text: `🥬 Hi, please see your order from Rob @ Henry's Mercato:`,
+        files: [pdfFile],
+      });
+      markAsSent(rows);
+      return;
+    } catch(e) { if(e.name==='AbortError') return; }
+  }
+  // Fallback — just download it
+  doc.save(`Order_${safeName}_${date.replace(/ /g,'_')}.pdf`);
+  markAsSent(rows);
+}
+
+function fallbackCopyLink(link) {
+  navigator.clipboard.writeText(link).then(() => {
+    alert('Link copied! Paste it into WhatsApp, email or Messages.');
+  }).catch(() => {
+    prompt('Copy this link and send it to your supplier:', link);
+  });
+}
+
+function generateShareLink(supplierName, rows) {
+  const date = new Date().toLocaleDateString('en-AU', {day:'2-digit',month:'short',year:'numeric'});
+  const keys = ['b_ord','m_ord','s_ord','w_ord','k_ord'];
+  const payload = {
+    supplier: supplierName,
+    date: date,
+    items: rows.map(r => ({
+      cat: r.cat,
+      item: r.item,
+      pck: r.pck,
+      vals: keys.map(k => r[k] ?? null)
+    }))
+  };
+  const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
+  const base = window.location.href.split('?')[0].replace(/#.*$/,'');
+  return `${base}?order=${encoded}`;
+}
+
+function generateSupplierPDF(supplierName, rows) {
+  const { jsPDF } = window.jspdf;
+  const date = new Date().toLocaleDateString('en-AU', {day:'2-digit',month:'short',year:'numeric'});
+  const keys  = ['b_ord','m_ord','s_ord','w_ord','k_ord'];
+  const short = ['BAYSIDE','MORNINGTON','STUDPARK','WAVERLEY','KARINGAL'];
+
+  const doc = new jsPDF({ orientation:'portrait', unit:'mm', format:'a4' });
+  const pageW = doc.internal.pageSize.getWidth();
+
+  // Header background
+  doc.setFillColor(15, 35, 24);
+  doc.rect(0, 0, pageW, 40, 'F');
+
+  // Brand
+  doc.setTextColor(42, 157, 100);
+  doc.setFontSize(20);
+  doc.setFont('helvetica','bold');
+  doc.text("ROB's Order", 14, 16);
+
+  doc.setTextColor(122, 173, 142);
+  doc.setFontSize(9);
+  doc.setFont('helvetica','normal');
+  doc.text('Multi-Shop Order', 14, 22);
+
+  // Date badge
+  doc.setFillColor(26, 58, 40);
+  doc.roundedRect(pageW-50, 8, 36, 10, 2, 2, 'F');
+  doc.setTextColor(122, 173, 142);
+  doc.setFontSize(9);
+  doc.text(date, pageW-32, 14.5, {align:'center'});
+
+  // Supplier block
+  doc.setFillColor(26, 58, 40);
+  doc.roundedRect(14, 26, pageW-28, 10, 2, 2, 'F');
+  doc.setTextColor(122, 173, 142);
+  doc.setFontSize(8);
+  doc.text('ORDER FOR', 18, 31);
+  doc.setTextColor(255,255,255);
+  doc.setFontSize(12);
+  doc.setFont('helvetica','bold');
+  doc.text(supplierName, 18, 36);
+
+  // Summary bar
+  const totalUnits = rows.reduce((s,r)=>s+keys.reduce((a,k)=>a+(r[k]||0),0),0);
+  doc.setTextColor(15,35,24);
+  doc.setFontSize(9);
+  doc.setFont('helvetica','normal');
+  const sumY = 48;
+  doc.setFillColor(230,247,239);
+  doc.rect(0, 42, pageW, 12, 'F');
+  doc.setTextColor(26,122,74);
+  doc.setFont('helvetica','bold');
+  doc.setFontSize(13);
+  doc.text(String(rows.length), pageW/6, sumY, {align:'center'});
+  doc.text(String(totalUnits), pageW/2, sumY, {align:'center'});
+  doc.text('5', 5*pageW/6, sumY, {align:'center'});
+  doc.setFont('helvetica','normal');
+  doc.setFontSize(7);
+  doc.setTextColor(107,127,114);
+  doc.text('ITEMS', pageW/6, sumY+4, {align:'center'});
+  doc.text('TOTAL UNITS', pageW/2, sumY+4, {align:'center'});
+  doc.text('STORES', 5*pageW/6, sumY+4, {align:'center'});
+
+  // Table
+  const shopColors = [
+    [37,99,235],[190,24,93],[180,83,9],[21,128,61],[109,40,217]
+  ];
+  const shopBgs = [
+    [219,234,254],[252,231,243],[254,243,199],[220,252,231],[237,233,254]
+  ];
+
+  const tableBody = [];
+  let lastCat = '';
+  for (const r of rows) {
+    if (r.cat && r.cat !== lastCat) {
+      lastCat = r.cat;
+      tableBody.push([{content: r.cat, colSpan: 8, styles:{fillColor:[219,234,254],textColor:[30,58,95],fontStyle:'bold',fontSize:8,cellPadding:3}}]);
+    }
+    const total = keys.reduce((s,k)=>s+(r[k]||0),0);
+    tableBody.push([
+      r.item,
+      {content: r.pck != null ? String(r.pck) : '—', styles:{textColor:[107,127,114],halign:'center'}},
+      ...[0,1,2,3,4].map(i => ({
+        content: r[keys[i]] != null ? String(r[keys[i]]) : '—',
+        styles: {
+          textColor: r[keys[i]] ? shopColors[i] : [180,180,180],
+          fillColor: r[keys[i]] ? shopBgs[i] : [250,250,250],
+          fontStyle: r[keys[i]] ? 'bold' : 'normal',
+        }
+      })),
+      {content: total ? String(total) : '—', styles:{textColor:[26,122,74],fillColor:[230,247,239],fontStyle:'bold'}}
+    ]);
+  }
+
+  doc.autoTable({
+    startY: 58,
+    head: [[
+      {content:'ITEM', styles:{fillColor:[15,35,24],textColor:[255,255,255],fontStyle:'bold'}},
+      {content:'PCK', styles:{fillColor:[45,74,56],textColor:[255,255,255],fontStyle:'bold',halign:'center'}},
+      ...short.map((s,i)=>({content:s.slice(0,3), styles:{fillColor:shopColors[i],textColor:[255,255,255],fontStyle:'bold',halign:'center'}})),
+      {content:'TOTAL', styles:{fillColor:[26,122,74],textColor:[255,255,255],fontStyle:'bold',halign:'center'}}
+    ]],
+    body: tableBody,
+    columnStyles: {
+      0: {cellWidth:58},
+      1:{halign:'center',cellWidth:14},
+      2:{halign:'center',cellWidth:18},
+      3:{halign:'center',cellWidth:18},
+      4:{halign:'center',cellWidth:18},
+      5:{halign:'center',cellWidth:18},
+      6:{halign:'center',cellWidth:18},
+      7:{halign:'center',cellWidth:16},
+    },
+    styles:{fontSize:9,cellPadding:3},
+    headStyles:{fontSize:8,halign:'center'},
+    margin:{left:14,right:14},
+    didDrawPage: (data) => {
+      // Footer on each page
+      const pgH = doc.internal.pageSize.getHeight();
+      doc.setFontSize(8);
+      doc.setTextColor(150,150,150);
+      doc.text(`Generated by ROB's Order Tool • ${date}`, pageW/2, pgH-8, {align:'center'});
+    }
+  });
+
+  // Save the PDF
+  const safeName = supplierName.replace(/[^a-z0-9]/gi,'_');
+  doc.save(`Order_${safeName}_${date.replace(/ /g,'_')}.pdf`);
+  markAsSent(rows);
+}
+
+function showPDFInBrowser(supplierName, rows) {
+  // Re-use shareAsPDF which already builds the PDF as a blob —
+  // but open in new tab instead of sharing
+  const { jsPDF } = window.jspdf;
+  const date = new Date().toLocaleDateString('en-AU',{day:'2-digit',month:'short',year:'numeric'});
+  const safeName = supplierName.replace(/[^a-z0-9]/gi,'_');
+  // Build same PDF as generateSupplierPDF then open as blob URL
+  try {
+    // Temporarily override doc.save to capture the doc instead
+    const origSave = jsPDF.prototype.save;
+    jsPDF.prototype.save = function() {
+      const url = this.output('bloburl');
+      window.open(url, '_blank');
+      jsPDF.prototype.save = origSave; // restore
+    };
+    generateSupplierPDF(supplierName, rows);
+  } catch(e) {
+    console.error('showPDFInBrowser error:', e);
+  }
+  markAsSent(rows);
+}
+
+window.addEventListener('resize',()=>{
+  if(parsedRows.length){ renderTable(getFiltered()); renderCards(getFiltered()); }
+});
+
+// ── PDF Preview ───────────────────────────────────────────────────────────────
+function showPdfPreview(supplierName, rows) {
+  const date = new Date().toLocaleDateString('en-AU', {day:'2-digit',month:'short',year:'numeric'});
+  const keys  = ['b_ord','m_ord','s_ord','w_ord','k_ord'];
+  const short = ['BAY','MOR','STU','WAV','KAR'];
+  const shopColors = ['#2563eb','#be185d','#b45309','#15803d','#6d28d9'];
+  const shopBgs    = ['#dbeafe','#fce7f3','#fef3c7','#dcfce7','#ede9fe'];
+  // Only work with the exact rows passed in — never reference parsedRows here
+  const totalUnits = rows.reduce((s,r)=>s+keys.reduce((a,k)=>a+(r[k]||0),0),0);
+
+  // Build category groups preserving the order of rows as passed
+  const cats = [];
+  const byCat = {};
+  for (const r of rows) {
+    const cat = r.cat || '';
+    if (!byCat[cat]) { byCat[cat] = []; cats.push(cat); }
+    byCat[cat].push(r);
+  }
+
+  let tableRows = '';
+  for (const cat of cats) {
+    const items = byCat[cat];
+    if (cat) tableRows += `<tr><td colspan="9" style="background:#dbeafe;font-weight:700;color:#1e3a5f;font-size:11px;text-transform:uppercase;letter-spacing:.5px;padding:6px 10px;">${cat}</td></tr>`;
+    for (const r of items) {
+      const vals = keys.map(k => r[k]);
+      const total = vals.reduce((s,v)=>s+(v||0),0);
+      const storeCells = vals.map((v,i)=>`<td style="text-align:center;background:${v?shopBgs[i]:'#fafafa'};color:${v?shopColors[i]:'#bbb'};font-weight:${v?'700':'400'};padding:5px 6px;">${v??'—'}</td>`).join('');
+      tableRows += `<tr>
+        <td style="padding:5px 10px;font-weight:500;font-size:12px;">${r.item}</td>
+        <td style="text-align:center;color:#6b7f72;font-size:11px;padding:5px 6px;">${r.pck??'—'}</td>
+        ${storeCells}
+        <td style="text-align:center;background:#e6f7ef;color:#1a7a4a;font-weight:700;padding:5px 6px;">${total||'—'}</td>
+      </tr>`;
+    }
+  }
+
+  const headerCells = short.map((s,i)=>`<th style="background:${shopColors[i]};color:#fff;padding:6px 8px;text-align:center;font-size:11px;">${s}</th>`).join('');
+
+  const html = `
+    <div style="font-family:'DM Sans',sans-serif;background:#fff;border-radius:10px;overflow:hidden;border:1px solid #c8ddd0;">
+      <!-- Header -->
+      <div style="background:#0f2318;padding:14px 18px 18px;">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px;">
+          <div>
+            <div style="color:#2a9d64;font-size:18px;font-weight:800;">ROB's Order</div>
+            <div style="color:#7aad8e;font-size:11px;">Multi-Shop Order</div>
+          </div>
+          <div style="background:#1a3a28;color:#7aad8e;padding:5px 12px;border-radius:6px;font-size:11px;font-weight:600;">${date}</div>
+        </div>
+        <div style="background:#1a3a28;border-radius:8px;padding:8px 14px;">
+          <div style="color:#7aad8e;font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;">Order For</div>
+          <div style="color:#fff;font-size:15px;font-weight:800;">${supplierName}</div>
+        </div>
+      </div>
+      <!-- Summary bar -->
+      <div style="display:flex;background:#e6f7ef;border-bottom:1px solid #c8ddd0;">
+        <div style="flex:1;text-align:center;padding:8px 4px;border-right:1px solid #c8ddd0;">
+          <div style="font-size:16px;font-weight:800;color:#1a7a4a;">${rows.length}</div>
+          <div style="font-size:9px;font-weight:600;color:#6b7f72;text-transform:uppercase;letter-spacing:.3px;">Items</div>
+        </div>
+        <div style="flex:1;text-align:center;padding:8px 4px;border-right:1px solid #c8ddd0;">
+          <div style="font-size:16px;font-weight:800;color:#1a7a4a;">${totalUnits}</div>
+          <div style="font-size:9px;font-weight:600;color:#6b7f72;text-transform:uppercase;letter-spacing:.3px;">Total Units</div>
+        </div>
+        <div style="flex:1;text-align:center;padding:8px 4px;">
+          <div style="font-size:16px;font-weight:800;color:#1a7a4a;">5</div>
+          <div style="font-size:9px;font-weight:600;color:#6b7f72;text-transform:uppercase;letter-spacing:.3px;">Stores</div>
+        </div>
+      </div>
+      <!-- Table -->
+      <div style="overflow-x:auto;">
+        <table style="width:100%;border-collapse:collapse;font-size:12px;">
+          <thead>
+            <tr>
+              <th style="background:#0f2318;color:#fff;padding:7px 10px;text-align:left;font-size:11px;">ITEM</th>
+              <th style="background:#2d4a38;color:#fff;padding:7px 8px;text-align:center;font-size:11px;">PCK</th>
+              ${headerCells}
+              <th style="background:#1a7a4a;color:#fff;padding:7px 8px;text-align:center;font-size:11px;">TOTAL</th>
+            </tr>
+          </thead>
+          <tbody>${tableRows}</tbody>
+        </table>
+      </div>
+      <!-- Footer -->
+      <div style="text-align:center;padding:10px;font-size:10px;color:#aaa;border-top:1px solid #e6f7ef;">
+        Generated by ROB's Order Tool • ${date}
+      </div>
+    </div>`;
+
+  $('pdf-preview-body').innerHTML = html;
+  $('pdf-preview-supplier-name').textContent = supplierName;
+  const modal = $('pdf-preview-modal');
+  modal.style.display = 'flex';
+
+  // Wire save and share buttons
+  $('pdf-preview-save-btn').onclick = () => {
+    showPDFInBrowser(supplierName, rows);
+  };
+  $('pdf-preview-share-btn').onclick = async () => {
+    await shareAsPDF(supplierName, rows); // markAsSent called inside
+  };
+  $('pdf-preview-text-btn').onclick = () => {
+    shareAsText(supplierName, rows);
+  };
+}
+
+function closePdfPreview() {
+  $('pdf-preview-modal').style.display = 'none';
+}
+
+// Close modal on backdrop click
+$('pdf-preview-modal').addEventListener('click', function(e) {
+  if (e.target === this) closePdfPreview();
+});
+
+// ── Market Checklist PDF ──────────────────────────────────────────────────────
+function generateMarketChecklist(rows) {
+  const { jsPDF } = window.jspdf;
+  const date = new Date().toLocaleDateString('en-AU', {day:'2-digit',month:'short',year:'numeric'});
+  const keys  = ['b_ord','m_ord','s_ord','w_ord','k_ord'];
+  const short = ['BAY','MOR','STU','WAV','KAR'];
+  const shopColors = [[37,99,235],[190,24,93],[180,83,9],[21,128,61],[109,40,217]];
+  const shopBgs    = [[219,234,254],[252,231,243],[254,243,199],[220,252,231],[237,233,254]];
+
+  const doc = new jsPDF({ orientation:'portrait', unit:'mm', format:'a4' });
+  const pageW = doc.internal.pageSize.getWidth();
+
+  // Header
+  doc.setFillColor(15, 35, 24);
+  doc.rect(0, 0, pageW, 36, 'F');
+  doc.setTextColor(42, 157, 100);
+  doc.setFontSize(18);
+  doc.setFont('helvetica','bold');
+  doc.text("ROB's Market Checklist", 14, 14);
+  doc.setTextColor(122, 173, 142);
+  doc.setFontSize(8);
+  doc.setFont('helvetica','normal');
+  doc.text('Use this checklist at the market to verify each supplier has packed the right items.', 14, 21);
+
+  // Legend for checkboxes
+  doc.setFontSize(7.5);
+  doc.setTextColor(122, 173, 142);
+  doc.text('ORDERED = confirmed ordered  |  MARKET CHECK = verified at market', 14, 28);
+
+  doc.setFillColor(26, 58, 40);
+  doc.roundedRect(pageW-50, 6, 36, 10, 2, 2, 'F');
+  doc.setTextColor(122, 173, 142);
+  doc.setFontSize(9);
+  doc.text(date, pageW-32, 12.5, {align:'center'});
+
+  // Summary bar
+  const totalUnits = rows.reduce((s,r)=>s+keys.reduce((a,k)=>a+(r[k]||0),0),0);
+  const suppliers = [...new Set(rows.map(r=>r.supplier).filter(s=>s!=='— Not Listed'))];
+  doc.setFillColor(230, 247, 239);
+  doc.rect(0, 36, pageW, 12, 'F');
+  doc.setTextColor(26, 122, 74);
+  doc.setFont('helvetica','bold');
+  doc.setFontSize(12);
+  doc.text(String(rows.length), pageW/4, 43, {align:'center'});
+  doc.text(String(totalUnits), pageW/2, 43, {align:'center'});
+  doc.text(String(suppliers.length), 3*pageW/4, 43, {align:'center'});
+  doc.setFont('helvetica','normal');
+  doc.setFontSize(7);
+  doc.setTextColor(107, 127, 114);
+  doc.text('ITEMS', pageW/4, 46.5, {align:'center'});
+  doc.text('TOTAL UNITS', pageW/2, 46.5, {align:'center'});
+  doc.text('SUPPLIERS', 3*pageW/4, 46.5, {align:'center'});
+
+  // Build table body sorted by category (same order as main view)
+  const tableBody = [];
+  let lastCat = '';
+
+  for (const r of rows) {
+    // Category header row
+    if (r.cat && r.cat !== lastCat) {
+      lastCat = r.cat;
+      tableBody.push([{
+        content: r.cat,
+        colSpan: 11,
+        styles: {
+          fillColor: [219, 234, 254],
+          textColor: [30, 58, 95],
+          fontStyle: 'bold',
+          fontSize: 8,
+          cellPadding: 3
+        }
+      }]);
+    }
+
+    const total = keys.reduce((s,k)=>s+(r[k]||0),0);
+    const sup = r.supplier && r.supplier !== '— Not Listed' ? r.supplier : '—';
+    tableBody.push([
+      // ORDERED checkbox cell — blank, box drawn by didDrawCell
+      { content: '', styles: { cellWidth: 14, halign: 'center', valign: 'middle', fillColor: [255,255,255] } },
+      // MARKET CHECK checkbox cell — blank, box drawn by didDrawCell
+      { content: '', styles: { cellWidth: 14, halign: 'center', valign: 'middle', fillColor: [255,255,255] } },
+      // Item name
+      { content: r.item, styles: { fontStyle: 'normal', fontSize: 9 } },
+      // Supplier
+      { content: sup, styles: { fontStyle: 'italic', fontSize: 7.5, textColor: [80, 110, 90] } },
+      // PCK
+      { content: r.pck != null ? String(r.pck) : '—', styles: { halign:'center', textColor:[107,127,114], fontSize:9 } },
+      // Store quantities
+      ...[0,1,2,3,4].map(i => ({
+        content: r[keys[i]] != null ? String(r[keys[i]]) : '—',
+        styles: {
+          halign: 'center',
+          textColor: r[keys[i]] ? shopColors[i] : [180,180,180],
+          fillColor: r[keys[i]] ? shopBgs[i] : [250,250,250],
+          fontStyle: r[keys[i]] ? 'bold' : 'normal',
+          fontSize: 9,
+        }
+      })),
+      // Total
+      { content: total ? String(total) : '—', styles: { halign:'center', textColor:[26,122,74], fillColor:[230,247,239], fontStyle:'bold', fontSize:9 } },
+    ]);
+  }
+
+  // Column widths: 2 checkbox + item + supplier + pck + 5 stores + total = 11 cols
+  // pageW=210, margins 14 each side = 182mm usable
+  doc.autoTable({
+    startY: 52,
+    head: [[
+      { content: 'ORDERED', styles: { fillColor:[45,74,56], textColor:[200,230,210], fontStyle:'bold', halign:'center', fontSize:6 } },
+      { content: 'MKT CHECK', styles: { fillColor:[26,58,40], textColor:[200,230,210], fontStyle:'bold', halign:'center', fontSize:6 } },
+      { content: 'ITEM', styles: { fillColor:[15,35,24], textColor:[255,255,255], fontStyle:'bold', fontSize:6 } },
+      { content: 'SUPPLIER', styles: { fillColor:[20,45,30], textColor:[150,210,170], fontStyle:'bold', fontSize:6 } },
+      { content: 'PCK', styles: { fillColor:[45,74,56], textColor:[255,255,255], fontStyle:'bold', halign:'center', fontSize:6 } },
+      ...short.map((s,i) => ({ content: s, styles: { fillColor: shopColors[i], textColor:[255,255,255], fontStyle:'bold', halign:'center', fontSize:6 } })),
+      { content: 'TOT', styles: { fillColor:[26,122,74], textColor:[255,255,255], fontStyle:'bold', halign:'center', fontSize:6 } },
+    ]],
+    body: tableBody,
+    columnStyles: {
+      0: { cellWidth:14, halign:'center', valign:'middle' },
+      1: { cellWidth:14, halign:'center', valign:'middle' },
+      2: { cellWidth:36 },
+      3: { cellWidth:28 },
+      4: { cellWidth:11, halign:'center' },
+      5: { cellWidth:12, halign:'center' },
+      6: { cellWidth:12, halign:'center' },
+      7: { cellWidth:12, halign:'center' },
+      8: { cellWidth:12, halign:'center' },
+      9: { cellWidth:12, halign:'center' },
+      10: { cellWidth:12, halign:'center' },
+    },
+    styles: { fontSize:9, cellPadding:2.5, minCellHeight: 9 },
+    headStyles: { fontSize:7.5, halign:'center', minCellHeight: 10 },
+    margin: { left:14, right:14 },
+    // Draw checkbox squares inside each checkbox cell
+    didDrawCell: (data) => {
+      if (data.section !== 'body') return;
+      // Only draw boxes for checkbox columns (0 and 1), skip category header rows
+      if (data.row.raw.length < 11) return;
+      if (data.column.index === 0 || data.column.index === 1) {
+        const { x, y, width, height } = data.cell;
+        const boxSize = 5.5;
+        const bx = x + (width - boxSize) / 2;
+        const by = y + (height - boxSize) / 2;
+        const col = data.column.index === 0 ? [26,120,74] : [180,83,9];
+        doc.setDrawColor(...col);
+        doc.setLineWidth(0.5);
+        doc.roundedRect(bx, by, boxSize, boxSize, 0.8, 0.8, 'S');
+      }
+    },
+    didDrawPage: (data) => {
+      const pgH = doc.internal.pageSize.getHeight();
+      doc.setFontSize(8);
+      doc.setTextColor(150, 150, 150);
+      doc.text(`ROB's Market Checklist • ${date}`, pageW/2, pgH-8, {align:'center'});
+    }
+  });
+
+  doc.save(`Market_Checklist_${date.replace(/ /g,'_')}.pdf`);
+}
+function getFiltered(){
+  const q=$('item-search').value.toLowerCase();
+  return parsedRows.filter(r=>{
+    if(q&&!r.item.toLowerCase().includes(q)) return false;
+    if(activeSuppliers.size&&!activeSuppliers.has(r.supplier)) return false;
+    if(activeCategories.size&&!activeCategories.has(r.cat)) return false;
+    return true;
+  });
+}
+const dz=$('dropzone');
+dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('drag');});
+dz.addEventListener('dragleave',()=>dz.classList.remove('drag'));
+dz.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('drag');if(e.dataTransfer.files[0])handleFile(e.dataTransfer.files[0]);});
+$('download-btn').addEventListener('click',()=>exportExcel(parsedRows,pdfFilename));
+$('reset-btn').addEventListener('click',()=>{
+  $('file-input').value='';$('status').className='';
+  $('progress-wrap').style.display='none';$('preview-wrap').style.display='none';
+  $('download-btn').style.display='none';$('reset-btn').style.display='none';
+  parsedRows=[];
+});
+
+</script>
+</body>
+</html>
